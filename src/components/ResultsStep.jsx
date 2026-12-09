@@ -1,0 +1,177 @@
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  HeartHandshake,
+  Info,
+  Printer,
+  Recycle,
+  Repeat,
+  RotateCcw,
+  ShieldAlert,
+  Tag,
+  Wrench,
+} from 'lucide-react';
+
+const OPTION_ICONS = {
+  repair: Wrench,
+  reuse: Repeat,
+  resell: Tag,
+  donate: HeartHandshake,
+  recycle: Recycle,
+};
+
+function renderReasonIcon(impact) {
+  if (impact === 'supports') {
+    return <CheckCircle2 size={15} color="#16a34a" style={{ flexShrink: 0, marginTop: 3 }} />;
+  }
+  if (impact === 'cautions') {
+    return <AlertTriangle size={15} color="#d97706" style={{ flexShrink: 0, marginTop: 3 }} />;
+  }
+  return <Info size={15} color="#64748b" style={{ flexShrink: 0, marginTop: 3 }} />;
+}
+
+export default function ResultsStep({
+  recommendation,
+  previewUrl,
+  confirmedDeviceType,
+  confirmedDeviceClass,
+  onEditAnswers,
+  onStartOver,
+}) {
+  if (!recommendation) return null;
+
+  return (
+    <div>
+      <div className="alert alert-info" role="note">
+        <Info size={20} style={{ flexShrink: 0, marginTop: 2 }} />
+        <div>
+          <strong>Estimate Only — Not a Professional Diagnosis:</strong> {recommendation.disclaimer}
+        </div>
+      </div>
+
+      {recommendation.safetyAlerts?.map((alertMsg, idx) => (
+        <div key={idx} className="alert alert-danger" role="alert">
+          <ShieldAlert size={20} style={{ flexShrink: 0, marginTop: 2 }} />
+          <div>
+            <strong>Safety Notice:</strong> {alertMsg}
+          </div>
+        </div>
+      ))}
+
+      <div className="card">
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginBottom: 14 }}>
+          {previewUrl && (
+            <img
+              src={previewUrl}
+              alt="Assessed device"
+              style={{
+                width: 78,
+                height: 78,
+                objectFit: 'cover',
+                borderRadius: 10,
+                border: '1px solid var(--border)',
+                background: '#0f172a',
+              }}
+            />
+          )}
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <span className="badge badge-primary" style={{ marginBottom: 6 }}>
+              {confirmedDeviceType === 'laptop'
+                ? 'Laptop Assessment'
+                : confirmedDeviceType === 'smartphone'
+                ? 'Smartphone Assessment'
+                : `${confirmedDeviceClass || 'Device'} Assessment`}
+            </span>
+            <h2 className="card-title" style={{ marginBottom: 4 }}>
+              3. Recommended Options &amp; Why
+            </h2>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.93rem' }}>
+              {recommendation.summary.replace(/\*\*/g, '')}
+            </p>
+          </div>
+        </div>
+
+        <div className="options-list">
+          {recommendation.options.map((opt, idx) => {
+            const Icon = OPTION_ICONS[opt.id] || Info;
+            const isTop = idx === 0;
+            return (
+              <article key={opt.id} className={`option-card ${isTop ? 'top-pick' : ''}`}>
+                <div className="option-head">
+                  <div className="option-title-wrap">
+                    <div className="option-icon">
+                      <Icon size={18} />
+                    </div>
+                    <div>
+                      <h3>
+                        {opt.title}
+                        {isTop && (
+                          <span
+                            style={{
+                              marginLeft: 8,
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              color: 'var(--primary-text)',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.03em',
+                            }}
+                          >
+                            Top Suggestion
+                          </span>
+                        )}
+                      </h3>
+                      <p>{opt.tagline}</p>
+                    </div>
+                  </div>
+                  <div className="option-meta">
+                    <span className="score-pill">{opt.score}/100</span>
+                    <span className={`badge badge-${opt.tierLevel}`}>{opt.tier}</span>
+                  </div>
+                </div>
+
+                <ul className="reason-list">
+                  {opt.reasons.map((reason, rIdx) => (
+                    <li key={rIdx} className="reason-item">
+                      {renderReasonIcon(reason.impact)}
+                      <span className="source-tag">{reason.source}</span>
+                      <span>{reason.text}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                {opt.nextSteps?.length > 0 && (
+                  <div className="next-steps">
+                    <strong>Practical Next Steps</strong>
+                    <ul>
+                      {opt.nextSteps.map((stepText, sIdx) => (
+                        <li key={sIdx}>{stepText}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="actions-row">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <button type="button" className="btn btn-secondary" onClick={onEditAnswers}>
+              <ArrowLeft size={16} />
+              Adjust Answers
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={onStartOver}>
+              <RotateCcw size={16} />
+              Scan Another Device
+            </button>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+            <Printer size={16} />
+            Print / Save Summary
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

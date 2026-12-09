@@ -1,0 +1,34 @@
+{
+  "name": "device-triage-advisor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,green \"node server/index.js\" \"vite\"",
+    "dev:server": "node server/index.js",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "export-model": "python scripts/export_trained_model.py",
+    "test": "node --test server/tests/*.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "lucide-react": "^0.511.0",
+    "multer": "^2.0.0",
+    "onnxruntime-node": "^1.21.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "sharp": "^0.34.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.5.0",
+    "concurrently": "^9.1.2",
+    "rollup": "npm:@rollup/wasm-node@^4.70.1",
+    "vite": "^6.3.5"
+  },
+  "overrides": {
+    "rollup": "$rollup"
+  }
+}

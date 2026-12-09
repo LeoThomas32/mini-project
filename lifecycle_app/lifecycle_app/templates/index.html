@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Electronic Device Detection</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f1f5f9; padding: 32px 16px; }
+    .card {
+      max-width: 520px; margin: 0 auto; background: #1e293b;
+      border: 1px solid #334155; border-radius: 12px; padding: 24px;
+    }
+    h1 { margin: 0 0 18px; font-size: 1.4rem; }
+    input[type="file"] { display: block; margin-bottom: 14px; color: #f1f5f9; }
+    #preview {
+      max-width: 100%; max-height: 260px; border-radius: 8px;
+      border: 1px solid #334155; margin-bottom: 16px; display: none;
+    }
+    button {
+      background: #38bdf8; color: #0f172a; border: none; border-radius: 8px;
+      padding: 10px 20px; font-weight: 600; cursor: pointer; font-size: 0.95rem;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .result { margin-top: 18px; padding: 14px; border-radius: 8px; display: none; line-height: 1.5; }
+    .ok { background: rgba(34, 197, 94, 0.14); border: 1px solid #22c55e; }
+    .err { background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #fecaca; }
+    .sub { color: #94a3b8; font-size: 0.88rem; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Electronic Device Detection</h1>
+    <input type="file" id="imageInput" accept="image/*" />
+    <img id="preview" alt="Preview" />
+    <button id="btn" onclick="detect()">Identify Device</button>
+    <div id="result" class="result"></div>
+  </div>
+
+  <script>
+    const input = document.getElementById("imageInput");
+    const preview = document.getElementById("preview");
+    const result = document.getElementById("result");
+    const btn = document.getElementById("btn");
+
+    input.addEventListener("change", () => {
+      const file = input.files[0];
+      result.style.display = "none";
+      if (file) {
+        preview.src = URL.createObjectURL(file);
+        preview.style.display = "block";
+      } else {
+        preview.style.display = "none";
+      }
+    });
+
+    async function detect() {
+      if (!input.files.length) return;
+      btn.disabled = true;
+      btn.textContent = "Detecting...";
+      result.style.display = "none";
+
+      const formData = new FormData();
+      formData.append("image", input.files[0]);
+
+      try {
+        const res = await fetch("/api/identify", { method: "POST", body: formData });
+        const data = await res.json();
+
+        result.style.display = "block";
+        if (!res.ok) {
+          result.className = "result err";
+          result.textContent = data.error;
+        } else {
+          const topStr = data.top_predictions.map(p => `${p.device_class} (${p.confidence}%)`).join(" | ");
+          result.className = "result ok";
+          result.innerHTML =
+            `<strong>Detected:</strong> ${data.device_class} (${data.confidence}%)` +
+            `<div class="sub">Top matches: ${topStr}</div>`;
+        }
+      } catch {
+        result.style.display = "block";
+        result.className = "result err";
+        result.textContent = "Server not reachable. Make sure app.py is running.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Identify Device";
+      }
+    }
+  </script>
+</body>
+</html>
