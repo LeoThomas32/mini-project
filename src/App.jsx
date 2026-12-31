@@ -25,7 +25,7 @@ export default function App() {
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState('');
   const [imageAnalysis, setImageAnalysis] = useState(null);
-  const [confirmedDamages, setConfirmedDamages] = useState(['no_visible_damage']);
+  const [confirmedDamages, setConfirmedDamages] = useState([]);
 
   // Step 2 state
   const [answers, setAnswers] = useState(INITIAL_ANSWERS);
@@ -90,7 +90,7 @@ export default function App() {
     setAnalysisError('');
     setImageAnalysis(null);
     setRecommendation(null);
-    setConfirmedDamages(['no_visible_damage']);
+    setConfirmedDamages([]);
 
     try {
       const formData = new FormData();
@@ -105,6 +105,7 @@ export default function App() {
         throw new Error(data.error || 'Failed to analyze uploaded photo.');
       }
       setImageAnalysis(data.analysis);
+      setConfirmedDamages(data.analysis.screenDamage === 'Possible visible crack' ? ['cracked_screen'] : []);
       setModelStatus((prev) => ({ ...prev, status: 'ready' }));
     } catch (err) {
       setAnalysisError(err.message || 'Image analysis failed.');
@@ -122,7 +123,7 @@ export default function App() {
       const next = withoutNone.includes(damageId)
         ? withoutNone.filter((id) => id !== damageId)
         : [...withoutNone, damageId];
-      return next.length > 0 ? next : ['no_visible_damage'];
+      return next;
     });
   };
 
@@ -183,7 +184,7 @@ export default function App() {
     setPreviewUrl('');
     setImageAnalysis(null);
     setAnalysisError('');
-    setConfirmedDamages(['no_visible_damage']);
+    setConfirmedDamages([]);
     setAnswers(INITIAL_ANSWERS);
     setRecommendation(null);
     setStep(1);
