@@ -98,9 +98,7 @@ export default function ResultsStep({
 
         {deviceName && <p><strong>{deviceName}</strong> · User-provided device details</p>}
         {confidence !== undefined && <p>Device identification confidence · {confidence}%</p>}
-        {recommendation.assessment && <AssessmentBreakdown recommendation={recommendation} />}
 
-        {recommendation.topRecommendationId === 'repair' && <RepairGuides deviceName={deviceName} />}
 
         <div className="options-list">
           {recommendation.options.slice(0, 1).map((opt, idx) => {
@@ -164,6 +162,9 @@ export default function ResultsStep({
             );
           })}
         </div>
+
+        {recommendation.topRecommendationId === 'repair' && <RepairGuides deviceName={deviceName} />}
+        {recommendation.assessment && <AssessmentBreakdown recommendation={recommendation} />}
 
         <div className="actions-row">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>

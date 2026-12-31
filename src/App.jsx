@@ -249,9 +249,9 @@ export default function App() {
       </header>
 
       <nav className="lifecycle-nav" aria-label="Main navigation">
-        <button className="btn btn-secondary" onClick={() => setStep(0)}>Dashboard</button>
-        <button className="btn btn-secondary" onClick={handleStartOver}>New assessment</button>
-        <button className="btn btn-secondary" onClick={() => setStep(4)}>History</button>
+        <button className="btn btn-secondary" aria-current={step === 0 ? 'page' : undefined} onClick={() => setStep(0)}>Dashboard</button>
+        <button className="btn btn-secondary" aria-current={step >= 1 && step <= 3 && !savedReport ? 'page' : undefined} onClick={handleStartOver}>New assessment</button>
+        <button className="btn btn-secondary" aria-current={step === 4 || savedReport && step === 3 ? 'page' : undefined} onClick={() => setStep(4)}>History</button>
       </nav>
       {historyError && <p role="alert">{historyError}</p>}
       {(step === 0 || step === 4) && <Dashboard history={history} view={step === 4 ? 'history' : 'dashboard'}

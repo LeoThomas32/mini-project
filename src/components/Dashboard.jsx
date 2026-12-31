@@ -1,3 +1,4 @@
+import { ArrowUpRight, ClipboardList, HeartHandshake, Leaf, Recycle, Repeat2, Tag, Wrench } from 'lucide-react';
 import { useState } from 'react';
 
 const HISTORY_KEY = 'device-triage-history-v1';
@@ -16,30 +17,50 @@ export function saveHistory(records) {
 
 export function Dashboard({ history, view, onStart, onOpen, onDelete }) {
   const [pending, setPending] = useState(null);
-  const actions = ['repair', 'reuse', 'resell', 'donate', 'recycle'];
+  const actions = { repair: Wrench, reuse: Repeat2, resell: Tag, donate: HeartHandshake, recycle: Recycle };
   const average = history.length
     ? Math.round(history.reduce((sum, record) => sum + record.recommendation.assessment.sustainability, 0) / history.length)
     : null;
   return (
-    <section className="card">
-      <h2 className="card-title">{view === 'history' ? 'Assessment history' : 'What should you do with your device?'}</h2>
+    <div className="lifecycle-dashboard">
       {view !== 'history' && <>
-        <p className="card-subtitle">Identify your device from a photo and find the best next step based on its condition.</p>
-        <button className="btn btn-primary" onClick={onStart}>Analyse Your Device</button>
-        <div className="lifecycle-grid">
-          <div><strong>{history.length}</strong> Devices assessed</div>
-          <div><strong>{average ?? '—'}</strong> Average sustainability score</div>
+        <section className="dashboard-hero">
+          <div className="hero-content">
+            <h2>Give your tech a <em>second life.</em></h2>
+            <p>Find out whether to repair, reuse, sell, donate, or recycle your device.</p>
+            <button className="btn hero-button" onClick={onStart}>Analyse your device <ArrowUpRight size={19} /></button>
+          </div>
+          <div className="hero-art" aria-hidden="true">
+            <div className="hero-orbit hero-orbit-outer" />
+            <div className="hero-orbit hero-orbit-inner" />
+            <div className="hero-core"><Recycle strokeWidth={1.15} /></div>
+            <span className="hero-satellite satellite-repair"><Wrench size={23} /></span>
+            <span className="hero-satellite satellite-reuse"><Repeat2 size={25} /></span>
+            <span className="hero-satellite satellite-leaf"><Leaf size={24} /></span>
+          </div>
+        </section>
+        <div className="dashboard-stats">
+          <div><ClipboardList size={21} /><strong>{history.length}</strong><span>Devices assessed</span></div>
+          <div><Leaf size={21} /><strong>{average ?? '—'}</strong><span>Average sustainability score</span></div>
         </div>
-        <div className="lifecycle-grid">
-          {actions.map((action) => {
-            const count = history.filter((record) => record.recommendation.topRecommendationId === action).length;
-            return <div key={action}><label>{action} · {count}</label><progress aria-label={action} max={history.length || 1} value={count} /></div>;
-          })}
-        </div>
-        <h3>Recent assessments</h3>
+        <section className="card dashboard-outcomes">
+          <h3>Assessment outcomes</h3>
+          <div className="lifecycle-grid">
+            {Object.entries(actions).map(([action, Icon]) => {
+              const count = history.filter((record) => record.recommendation.topRecommendationId === action).length;
+              return <div key={action}>
+                <div className="outcome-top"><Icon size={17} /><strong>{count}</strong></div>
+                <label>{action}</label>
+                <progress aria-label={action} max={history.length || 1} value={count} />
+              </div>;
+            })}
+          </div>
+        </section>
       </>}
-      <p className="card-subtitle">History is saved in this browser.</p>
-      {history.length === 0 && <p>No assessments yet.</p>}
+      <section className="card dashboard-history">
+        <h2 className="card-title">{view === 'history' ? 'Assessment history' : 'Recent assessments'}</h2>
+        <p className="card-subtitle">History is saved in this browser.</p>
+        {history.length === 0 && <p className="dashboard-empty"><ClipboardList size={19} /> No assessments yet</p>}
       {(view === 'history' ? history : history.slice(0, 5)).map((record) => (
         <div className="history-row" key={record.id}>
           <span><strong>{record.name}</strong> · {record.recommendation.options[0].title}<br />
@@ -53,6 +74,7 @@ export function Dashboard({ history, view, onStart, onOpen, onDelete }) {
           </div>
         </div>
       ))}
-    </section>
+      </section>
+    </div>
   );
 }
