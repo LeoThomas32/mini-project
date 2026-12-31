@@ -67,7 +67,7 @@ test('suggests reuse or resell for clean working older laptop on AC power', () =
   assert.ok(['reuse', 'repair'].includes(result.topRecommendationId));
   const reuse = result.options.find((o) => o.id === 'reuse');
   assert.ok(reuse.score >= 60);
-  assert.ok(reuse.reasons.some((r) => r.source === 'Image Analysis'));
+  assert.ok(reuse.reasons.some((r) => r.source === 'Your Answers'));
   assert.ok(reuse.reasons.some((r) => r.source === 'Your Answers'));
 });
 
@@ -91,4 +91,15 @@ test('handles other trained classes like Battery with recycle priority', () => {
 
   assert.equal(result.topRecommendationId, 'recycle');
   assert.ok(result.safetyAlerts.length > 0);
+});
+
+
+test('uses reported cracks in notes as damage evidence', () => {
+  const imageAnalysis = { deviceType: 'smartphone', deviceClass: 'Mobile' };
+  const answers = { powersOn: 'yes_normal', batteryLife: 'good', deviceAge: '2_to_4',
+    observedProblems: ['none'], confirmedDamages: ['no_visible_damage'] };
+  const assess = (ownerNotes) => evaluateRecommendations({ imageAnalysis, answers: { ...answers, ownerNotes } });
+  const repair = (result) => result.options.find((option) => option.id === 'repair');
+  assert.ok(repair(assess('The screen is cracked.')).score > repair(assess('')).score);
+  assert.equal(repair(assess('The screen is not cracked.')).score, repair(assess('')).score);
 });

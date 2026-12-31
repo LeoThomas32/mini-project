@@ -3,18 +3,22 @@ import { Cpu } from 'lucide-react';
 import FollowUpQuestionsStep from './components/FollowUpQuestionsStep.jsx';
 import PhotoUploadStep from './components/PhotoUploadStep.jsx';
 import ResultsStep from './components/ResultsStep.jsx';
+import { Dashboard, loadHistory, saveHistory } from './components/Dashboard.jsx';
 import StepIndicator from './components/StepIndicator.jsx';
 
 const INITIAL_ANSWERS = {
-  powersOn: 'yes_normal',
-  batteryLife: 'good',
-  observedProblems: ['none'],
-  deviceAge: '2_to_4',
+  powersOn: '',
+  batteryLife: '',
+  observedProblems: [],
+  deviceAge: '',
   ownerNotes: '',
 };
 
 export default function App() {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(0);
+  const [history, setHistory] = useState(loadHistory);
+  const [historyError, setHistoryError] = useState('');
+  const [savedReport, setSavedReport] = useState(null);
   const [modelStatus, setModelStatus] = useState({
     status: 'idle',
     modelId: 'MobileNetV2 (device_classifier.pth)',
@@ -90,6 +94,7 @@ export default function App() {
     setAnalysisError('');
     setImageAnalysis(null);
     setRecommendation(null);
+    setAnswers(INITIAL_ANSWERS);
     setConfirmedDamages([]);
 
     try {
@@ -105,7 +110,6 @@ export default function App() {
         throw new Error(data.error || 'Failed to analyze uploaded photo.');
       }
       setImageAnalysis(data.analysis);
-      setConfirmedDamages(data.analysis.screenDamage === 'Possible visible crack' ? ['cracked_screen'] : []);
       setModelStatus((prev) => ({ ...prev, status: 'ready' }));
     } catch (err) {
       setAnalysisError(err.message || 'Image analysis failed.');
@@ -142,13 +146,16 @@ export default function App() {
         : [...current, problemId];
       return {
         ...prev,
-        observedProblems: next.length > 0 ? next : ['none'],
+        observedProblems: next,
       };
     });
   };
 
+  const canSubmit = Boolean(answers.powersOn && answers.batteryLife && answers.deviceAge &&
+    answers.observedProblems.length && confirmedDamages.length);
+
   const handleSubmitAssessment = async () => {
-    if (!imageAnalysis?.identified) return;
+    if (!imageAnalysis?.identified || !canSubmit) return;
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -171,6 +178,15 @@ export default function App() {
         throw new Error(data.error || 'Could not generate recommendations.');
       }
       setRecommendation(data.recommendation);
+      updateHistory([{
+        id: crypto.randomUUID(),
+        date: new Date().toISOString(),
+        recommendation: data.recommendation,
+        name: [answers.brand, answers.modelName].filter(Boolean).join(' ') || imageAnalysis.deviceClass,
+        deviceClass: imageAnalysis.deviceClass,
+        deviceType: imageAnalysis.deviceType,
+        confidence: imageAnalysis.confidencePct,
+      }, ...history]);
       setStep(3);
     } catch (err) {
       setSubmitError(err.message || 'Evaluation failed.');
@@ -179,9 +195,20 @@ export default function App() {
     }
   };
 
+  const updateHistory = (records) => {
+    try {
+      saveHistory(records);
+      setHistory(records);
+      setHistoryError('');
+    } catch {
+      setHistoryError('This browser could not save the assessment history.');
+    }
+  };
+
   const handleStartOver = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl('');
+    setSavedReport(null);
     setImageAnalysis(null);
     setAnalysisError('');
     setConfirmedDamages([]);
@@ -207,8 +234,8 @@ export default function App() {
             <Cpu size={24} />
           </div>
           <div>
-            <h1>Device Triage Advisor</h1>
-            <p>Repair, Reuse, Resell, Donate, or Recycle — powered by your trained device classifier</p>
+            <h1>E-Waste Second-Life Advisor</h1>
+            <p>Sustainable lifecycle decisions for electronics</p>
           </div>
         </div>
         <div className="offline-pill" title={modelStatus.modelId || 'MobileNetV2'}>
@@ -225,7 +252,17 @@ export default function App() {
         </div>
       </header>
 
-      <StepIndicator currentStep={step} />
+      <nav className="lifecycle-nav" aria-label="Main navigation">
+        <button className="btn btn-secondary" onClick={() => setStep(0)}>Dashboard</button>
+        <button className="btn btn-secondary" onClick={handleStartOver}>New assessment</button>
+        <button className="btn btn-secondary" onClick={() => setStep(4)}>History</button>
+      </nav>
+      {historyError && <p role="alert">{historyError}</p>}
+      {(step === 0 || step === 4) && <Dashboard history={history} view={step === 4 ? 'history' : 'dashboard'}
+        onStart={handleStartOver}
+        onDelete={(id) => updateHistory(history.filter((record) => record.id !== id))}
+        onOpen={(record) => { setSavedReport(record); setStep(3); }} />}
+      {step >= 1 && step <= 3 && <StepIndicator currentStep={step} />}
 
       {step === 1 && (
         <PhotoUploadStep
@@ -233,10 +270,13 @@ export default function App() {
           analyzing={analyzing}
           analysisError={analysisError}
           imageAnalysis={imageAnalysis}
-          confirmedDamages={confirmedDamages}
           onSelectFile={handleSelectFile}
-          onToggleDamage={handleToggleDamage}
           onContinue={() => setStep(2)}
+          onManualCategory={(category) => {
+            setImageAnalysis({ identified: true, deviceClass: category, manuallyIdentified: true,
+              deviceType: category === 'Laptop' ? 'laptop' : category === 'Smartphone' ? 'smartphone' : 'other_electronic' });
+            setStep(2);
+          }}
         />
       )}
 
@@ -245,6 +285,9 @@ export default function App() {
           deviceType={imageAnalysis?.deviceType || 'unknown'}
           deviceClass={imageAnalysis?.deviceClass || ''}
           answers={answers}
+          confirmedDamages={confirmedDamages}
+          onToggleDamage={handleToggleDamage}
+          canSubmit={canSubmit}
           submitting={submitting}
           submitError={submitError}
           onUpdateAnswer={handleUpdateAnswer}
@@ -256,11 +299,14 @@ export default function App() {
 
       {step === 3 && (
         <ResultsStep
-          recommendation={recommendation}
-          previewUrl={previewUrl}
-          confirmedDeviceType={imageAnalysis?.deviceType || 'unknown'}
-          confirmedDeviceClass={imageAnalysis?.deviceClass || ''}
-          onEditAnswers={() => setStep(2)}
+          recommendation={savedReport?.recommendation ?? recommendation}
+          previewUrl={savedReport ? undefined : previewUrl}
+          confirmedDeviceType={savedReport?.deviceType || imageAnalysis?.deviceType || 'unknown'}
+          confirmedDeviceClass={savedReport?.deviceClass || imageAnalysis?.deviceClass || ''}
+          onEditAnswers={savedReport ? () => setStep(4) : () => setStep(2)}
+          saved={Boolean(savedReport)}
+          deviceName={savedReport?.name || [answers.brand, answers.modelName].filter(Boolean).join(' ')}
+          confidence={savedReport ? savedReport.confidence : imageAnalysis?.confidencePct}
           onStartOver={handleStartOver}
         />
       )}

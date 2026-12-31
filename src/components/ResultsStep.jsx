@@ -38,6 +38,9 @@ export default function ResultsStep({
   confirmedDeviceClass,
   onEditAnswers,
   onStartOver,
+  saved,
+  deviceName,
+  confidence,
 }) {
   if (!recommendation) return null;
 
@@ -84,7 +87,7 @@ export default function ResultsStep({
                 : `${confirmedDeviceClass || 'Device'} Assessment`}
             </span>
             <h2 className="card-title" style={{ marginBottom: 4 }}>
-              3. Recommended Options &amp; Why
+              3. Recommendation &amp; Why
             </h2>
             <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.93rem' }}>
               {recommendation.summary.replace(/\*\*/g, '')}
@@ -92,8 +95,12 @@ export default function ResultsStep({
           </div>
         </div>
 
+        {deviceName && <p><strong>{deviceName}</strong> · User-provided device details</p>}
+        {confidence !== undefined && <p>Device identification confidence · {confidence}%</p>}
+        {recommendation.assessment && <AssessmentBreakdown recommendation={recommendation} />}
+
         <div className="options-list">
-          {recommendation.options.map((opt, idx) => {
+          {recommendation.options.slice(0, 1).map((opt, idx) => {
             const Icon = OPTION_ICONS[opt.id] || Info;
             const isTop = idx === 0;
             return (
@@ -173,5 +180,47 @@ export default function ResultsStep({
         </div>
       </div>
     </div>
+  );
+}
+
+
+function AssessmentBreakdown({ recommendation }) {
+  const result = recommendation.assessment;
+  const money = (value) => value == null ? 'Unavailable' : new Intl.NumberFormat('en-IN', {
+    style: 'currency', currency: 'INR', maximumFractionDigits: 0,
+  }).format(value);
+  const sustainability = result.sustainability >= 80 ? 'High'
+    : result.sustainability >= 60 ? 'Moderate to high'
+    : result.sustainability >= 40 ? 'Limited' : 'Low';
+  return (
+    <section className="assessment-breakdown">
+      <h3>Analysis</h3>
+      <p>Condition, repairability, life extension, and sustainability are rule-based estimates. Prices are supplied by you.</p>
+      <p>Reported damage · {recommendation.reportedDamage.map((id) => id.replaceAll('_', ' ')).join(', ') || 'None reported'}</p>
+      <div className="lifecycle-grid">
+        {[
+          ['Condition', `${result.condition}/100`],
+          ['Repairability', `${result.repairability}/100`],
+          ['Potential life extension after repair', result.lifeYears == null ? 'Unavailable' : `${result.lifeYears} years`],
+          ['Repair estimate', money(result.cost)],
+          ['Current resale estimate', money(result.current)],
+          ['Resale estimate after repair', money(result.repaired)],
+        ].map(([label, value]) => <div key={label}><strong>{value}</strong>{label}</div>)}
+      </div>
+      <h3>Sustainability · {result.sustainability}/100</h3>
+      <progress aria-label="Sustainability score" value={result.sustainability} max="100" />
+      <p>{sustainability} sustainability potential. Available factors are averaged using their relative weights.</p>
+      <ul>{result.factors.map(({ label, value, weight }) =>
+        <li key={label}>{label} ({weight}%) · {value == null ? 'Unavailable' : `${value}/100`}</li>
+      )}</ul>
+      <h3>Lifecycle suitability</h3>
+      {recommendation.options.map((option) => (
+        <div className="suitability-row" key={option.id}>
+          <span>{option.title}</span>
+          <progress aria-label={option.title} value={option.score} max="100" />
+          <span>{option.score}/100</span>
+        </div>
+      ))}
+    </section>
   );
 }

@@ -1,5 +1,15 @@
 import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
 
+const DAMAGE_OPTIONS = [
+  { id: 'no_visible_damage', title: 'No Visible Damage', laptopOnly: false },
+  { id: 'cracked_screen', title: 'Cracked or Shattered Screen', laptopOnly: false },
+  { id: 'display_defect', title: 'Display Lines / Dead Pixels', laptopOnly: false },
+  { id: 'casing_damage', title: 'Scratches, Scuffs, or Dents', laptopOnly: false },
+  { id: 'keyboard_hinge_damage', title: 'Missing Keys / Broken Hinge', laptopOnly: true },
+  { id: 'swollen_battery', title: 'Swollen / Bulging Battery Frame', laptopOnly: false },
+  { id: 'liquid_or_burn', title: 'Stains, Corrosion, or Burn Marks', laptopOnly: false },
+];
+
 const POWER_OPTIONS = [
   {
     id: 'yes_normal',
@@ -61,6 +71,9 @@ export default function FollowUpQuestionsStep({
   deviceType,
   deviceClass,
   answers,
+  confirmedDamages,
+  onToggleDamage,
+  canSubmit,
   submitting,
   submitError,
   onUpdateAnswer,
@@ -79,12 +92,56 @@ export default function FollowUpQuestionsStep({
   return (
     <div className="card">
       <h2 className="card-title">
-        2. Tell Us What the Photo Can’t Show ({headingDevice})
+        2. Describe the Device Condition ({headingDevice})
       </h2>
       <p className="card-subtitle">
-        A photo shows exterior wear, not internal health. Answer these questions so we can weigh repair, reuse,
-        resale, donation, and recycling accurately.
+        Choose an answer in each section. Add a description if you have more details.
       </p>
+
+      <div className="question-block">
+        <h3 className="question-title">Device details</h3>
+        <div className="lifecycle-fields">
+          {[
+            ['brand', 'Brand', 'text'], ['modelName', 'Model', 'text'],
+            ['ageYears', 'Age in years', 'number'], ['purchaseYear', 'Purchase year', 'number'],
+            ['batteryPercent', 'Battery health (%)', 'number'], ['repairCost', 'Repair estimate (INR)', 'number'],
+            ['currentValue', 'Current resale estimate (INR)', 'number'], ['repairedValue', 'Resale estimate after repair (INR)', 'number'],
+          ].map(([key, label, type]) => (
+            <label key={key}>{label}
+              <input type={type} min={type === 'number' ? 0 : undefined} max={key === 'batteryPercent' ? 100 : undefined}
+                value={answers[key] ?? ''} onChange={(event) => onUpdateAnswer(key, event.target.value)} />
+            </label>
+          ))}
+          {[
+            ['usageFrequency', 'Usage frequency', ['Daily', 'Weekly', 'Occasional', 'Unused']],
+            ['repairHistory', 'Previous repairs', ['none', 'once', 'multiple']],
+            ['assessmentReason', 'Reason for assessment', ['Damaged', 'Old device', 'Upgrading', 'No longer needed', 'Considering selling', 'Other']],
+            ['preferredAction', 'Preferred action', ['repair', 'reuse', 'resell', 'donate', 'recycle']],
+          ].map(([key, label, values]) => (
+            <label key={key}>{label}
+              <select value={answers[key] ?? ''} onChange={(event) => onUpdateAnswer(key, event.target.value)}>
+                <option value="">Optional</option>
+                {values.map((value) => <option key={value}>{value}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div className="question-block">
+        <h3 className="question-title">What visible damage do you see?</h3>
+        <p className="question-hint">Select all that apply, or choose No Visible Damage.</p>
+        <div className="chip-group">
+          {DAMAGE_OPTIONS.filter((opt) => !opt.laptopOnly || deviceType === 'laptop').map((opt) => (
+            <button key={opt.id} type="button"
+              className={`chip ${confirmedDamages.includes(opt.id) ? 'selected' : ''}`}
+              aria-pressed={confirmedDamages.includes(opt.id)}
+              onClick={() => onToggleDamage(opt.id)}>
+              {opt.title}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="question-block">
         <h3 className="question-title">Does the device turn on?</h3>
@@ -188,7 +245,7 @@ export default function FollowUpQuestionsStep({
           <ArrowLeft size={17} />
           Back to Photo
         </button>
-        <button type="button" className="btn btn-primary" onClick={onSubmit} disabled={submitting}>
+        <button type="button" className="btn btn-primary" onClick={onSubmit} disabled={submitting || !canSubmit}>
           {submitting ? (
             <>
               <Loader2 size={17} className="spinner" />
@@ -196,7 +253,7 @@ export default function FollowUpQuestionsStep({
             </>
           ) : (
             <>
-              See Recommended Options
+              See Recommendation
               <ArrowRight size={17} />
             </>
           )}

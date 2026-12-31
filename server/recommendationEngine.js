@@ -1,3 +1,5 @@
+import { assessLifecycle } from './lifecycleAssessment.js';
+
 /**
  * Transparent multi-factor decision engine that combines offline image analysis
  * predictions with user follow-up answers to evaluate five lifecycle options:
@@ -51,17 +53,37 @@ function getTier(score) {
  * Evaluates all five options and builds clear, traceable explanations linking
  * image findings and user-provided answers.
  */
+const NOTE_DAMAGE_RULES = [
+  ['cracked_screen', /\b(?:(?:cracked|shattered) (?:screen|display|glass)|(?:screen|display|glass) (?:is )?(?:cracked|shattered))\b/i, 'cracked screen'],
+  ['display_defect', /\b(?:dead pixels?|(?:horizontal|vertical) lines?)\b/i, 'display defects'],
+  ['casing_damage', /\b(?:scratches|scuffs|dents|scratched (?:case|casing|lid))\b/i, 'cosmetic damage'],
+  ['keyboard_hinge_damage', /\b(?:broken hinge|missing keys)\b/i, 'hinge or keyboard damage'],
+  ['swollen_battery', /\b(?:(?:swollen|bulging) battery|battery (?:is )?(?:swollen|bulging))\b/i, 'possible battery swelling'],
+  ['liquid_or_burn', /\b(?:water damage|liquid spill|burn marks|corrosion)\b/i, 'liquid or burn damage'],
+];
+
 export function evaluateRecommendations({ imageAnalysis, answers }) {
   const deviceType = answers.confirmedDeviceType || imageAnalysis?.deviceType || 'unknown';
   const trainedClass =
-    answers.confirmedDeviceClass || imageAnalysis?.trainedPrediction?.deviceClass || null;
+    answers.confirmedDeviceClass || imageAnalysis?.deviceClass || imageAnalysis?.trainedPrediction?.deviceClass || null;
   const damageIds = new Set(answers.confirmedDamages ?? imageAnalysis?.detectedDamages?.map((d) => d.id) ?? []);
 
   const powersOn = answers.powersOn || 'yes_normal';
   const batteryLife = answers.batteryLife || 'unknown';
   const deviceAge = answers.deviceAge || 'unknown';
   const observedProblems = new Set(answers.observedProblems || []);
-  const ownerNotes = (answers.ownerNotes || '').trim();
+  const ownerNotes = typeof answers.ownerNotes === 'string' ? answers.ownerNotes.trim() : '';
+  const noteClauses = ownerNotes.split(/[.!?;\n]+|\bbut\b/i).filter(
+    (clause) => !/\b(?:no|not|never|without|fixed|repaired|replaced|unsure)\b|n['’]t/i.test(clause)
+  );
+  const noteFindings = [];
+  for (const [id, pattern, label] of NOTE_DAMAGE_RULES) {
+    if (noteClauses.some((clause) => pattern.test(clause))) {
+      damageIds.delete('no_visible_damage');
+      damageIds.add(id);
+      noteFindings.push(label);
+    }
+  }
 
   const hasCrackedScreen = damageIds.has('cracked_screen');
   const hasDisplayDefect = damageIds.has('display_defect');
@@ -122,52 +144,53 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
       add('reuse', 10, 'Image Analysis', `Working "${trainedClass}" parts can sometimes be salvaged for DIY electronics projects.`);
       add('donate', -35, 'Image Analysis', `Individual components like "${trainedClass}" are usually not accepted by standard charity device drives.`);
     } else {
-      add('reuse', 5, 'Image Analysis', `Trained model identified this electronic item as "${trainedClass}".`);
+      add('reuse', 5, imageAnalysis?.manuallyIdentified ? 'Your Answers' : 'Image Analysis',
+        `Device category recorded as "${trainedClass}".`);
     }
   }
 
-  // --- 1. Image Analysis Factors ---
+  // --- 1. Reported Damage Factors ---
   if (damageIds.size === 0 || (damageIds.size === 1 && damageIds.has('no_visible_damage'))) {
-    add('resell', 20, 'Image Analysis', 'No obvious external damage was spotted in the photo, which preserves buyer value.');
-    add('donate', 15, 'Image Analysis', 'Clean physical condition makes the device suitable for donation.');
-    add('reuse', 10, 'Image Analysis', 'Intact exterior supports continued everyday or secondary use.');
-    add('repair', -10, 'Image Analysis', 'No visible exterior damage reduces the need for cosmetic or structural repair.');
+    add('resell', 20, 'Your Answers', 'You reported no visible exterior damage, which preserves buyer value.');
+    add('donate', 15, 'Your Answers', 'Clean physical condition makes the device suitable for donation.');
+    add('reuse', 10, 'Your Answers', 'Intact exterior supports continued everyday or secondary use.');
+    add('repair', -10, 'Your Answers', 'No visible exterior damage reduces the need for cosmetic or structural repair.');
   }
 
   if (hasCrackedScreen) {
-    add('repair', 24, 'Image Analysis', 'A cracked screen is a common, well-standardized repair if the rest of the device works.');
-    add('resell', -28, 'Image Analysis', 'Visible screen cracks significantly lower resale value unless sold as-is for parts.');
-    add('donate', -24, 'Image Analysis', 'Most donation programs do not accept devices with shattered or unsafe glass.');
-    add('reuse', -5, 'Image Analysis', 'Screen damage is inconvenient for primary use, though still usable in stationary/casted setups.');
+    add('repair', 24, 'Your Answers', 'A cracked screen is a common, well-standardized repair if the rest of the device works.');
+    add('resell', -28, 'Your Answers', 'Visible screen cracks significantly lower resale value unless sold as-is for parts.');
+    add('donate', -24, 'Your Answers', 'Most donation programs do not accept devices with shattered or unsafe glass.');
+    add('reuse', -5, 'Your Answers', 'Screen damage is inconvenient for primary use, though still usable in stationary/casted setups.');
   }
 
   if (hasDisplayDefect) {
-    add('repair', 16, 'Image Analysis', 'Visible display lines or dark spots typically point to a replaceable screen panel or flex cable.');
-    add('resell', -20, 'Image Analysis', 'Display defects sharply reduce resale demand outside parts buyers.');
-    add('donate', -22, 'Image Analysis', 'Charities generally require a clearly readable screen.');
-    add('reuse', deviceType === 'laptop' ? 5 : -12, 'Image Analysis', deviceType === 'laptop'
+    add('repair', 16, 'Your Answers', 'Visible display lines or dark spots typically point to a replaceable screen panel or flex cable.');
+    add('resell', -20, 'Your Answers', 'Display defects sharply reduce resale demand outside parts buyers.');
+    add('donate', -22, 'Your Answers', 'Charities generally require a clearly readable screen.');
+    add('reuse', deviceType === 'laptop' ? 5 : -12, 'Your Answers', deviceType === 'laptop'
       ? 'Even with a faulty built-in display, a laptop can still be reused with an external monitor.'
       : 'Display artifacts make a smartphone difficult to use without an external display or screen repair.');
   }
 
   if (hasCasingDamage) {
-    add('resell', -10, 'Image Analysis', 'Scratches, scuffs, or dents reduce cosmetic resale grade.');
-    add('reuse', 8, 'Image Analysis', 'Cosmetic wear rarely stops a device from serving reliably as a backup or dedicated tool.');
-    add('donate', -4, 'Image Analysis', 'Minor cosmetic wear is usually fine for donation if everything functions safely.');
+    add('resell', -10, 'Your Answers', 'Scratches, scuffs, or dents reduce cosmetic resale grade.');
+    add('reuse', 8, 'Your Answers', 'Cosmetic wear rarely stops a device from serving reliably as a backup or dedicated tool.');
+    add('donate', -4, 'Your Answers', 'Minor cosmetic wear is usually fine for donation if everything functions safely.');
   }
 
   if (hasKeyboardHingeDamage && deviceType === 'laptop') {
-    add('repair', 14, 'Image Analysis', 'Missing keys or a loose hinge can often be repaired or worked around with an external keyboard.');
-    add('resell', -18, 'Image Analysis', 'Hinge or keyboard damage lowers buyer confidence and resale pricing.');
-    add('donate', -18, 'Image Analysis', 'Structural hinge or keyboard damage usually disqualifies a laptop from donation.');
-    add('reuse', 10, 'Image Analysis', 'A laptop with keyboard or hinge wear works well as a stationary desk setup with an external keyboard.');
+    add('repair', 14, 'Your Answers', 'Missing keys or a loose hinge can often be repaired or worked around with an external keyboard.');
+    add('resell', -18, 'Your Answers', 'Hinge or keyboard damage lowers buyer confidence and resale pricing.');
+    add('donate', -18, 'Your Answers', 'Structural hinge or keyboard damage usually disqualifies a laptop from donation.');
+    add('reuse', 10, 'Your Answers', 'A laptop with keyboard or hinge wear works well as a stationary desk setup with an external keyboard.');
   }
 
   if (hasSwollenBattery) {
-    add('recycle', 50, 'Image Analysis', 'Potential battery swelling is a safety risk — certified hazardous/e-waste recycling or immediate battery removal is strongly advised.');
-    add('resell', -60, 'Image Analysis', 'Devices with swollen batteries should not be sold or shipped due to fire and rupture risk.');
-    add('donate', -60, 'Image Analysis', 'Donation centers cannot safely accept devices with swollen or failing batteries.');
-    add('reuse', -50, 'Image Analysis', 'Continuing to charge or use a swollen battery is unsafe until the battery is replaced.');
+    add('recycle', 50, 'Your Answers', 'Potential battery swelling is a safety risk — certified hazardous/e-waste recycling or immediate battery removal is strongly advised.');
+    add('resell', -60, 'Your Answers', 'Devices with swollen batteries should not be sold or shipped due to fire and rupture risk.');
+    add('donate', -60, 'Your Answers', 'Donation centers cannot safely accept devices with swollen or failing batteries.');
+    add('reuse', -50, 'Your Answers', 'Continuing to charge or use a swollen battery is unsafe until the battery is replaced.');
     add('repair', isRecent || isMidAge ? 10 : -15, 'Combined Assessment', isRecent || isMidAge
       ? 'A technician can replace a swollen battery safely if the device is recent enough to justify the cost.'
       : 'On an older device, replacing a swollen battery may cost more than the device is worth compared to safe recycling.');
@@ -308,6 +331,23 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
   buckets.donate.nextSteps = buildDonateSteps(deviceType);
   buckets.recycle.nextSteps = buildRecycleSteps(hasSwollenBattery);
 
+  const assessment = assessLifecycle(answers, damageIds, observedProblems, hasSwollenBattery);
+  const preference = answers.preferredAction;
+  const eligiblePreference = preference && Object.hasOwn(buckets, preference) && !hasSwollenBattery &&
+    (preference !== 'donate' || (powersCleanly && damageIds.has('no_visible_damage')));
+  if (eligiblePreference) {
+    add(preference, 12, 'Your Answers', 'You indicated that you prefer this action.');
+  }
+  if (!hasSwollenBattery && powersCleanly && ['Upgrading', 'No longer needed', 'Considering selling'].includes(answers.assessmentReason)) {
+    add('resell', 8, 'Your Answers', 'You reported that you may no longer need the device.');
+  }
+  if (!hasSwollenBattery && assessment.economics !== null) {
+    const affordable = assessment.economics >= 50;
+    add('repair', affordable ? 14 : -18, 'Your Answers',
+      affordable ? 'Your repair estimate is at most half the estimated repaired value.'
+        : 'Your repair estimate exceeds half the estimated repaired value.');
+  }
+
   // Format and sort recommendations highest score first
   const options = Object.entries(buckets)
     .map(([id, data]) => {
@@ -331,45 +371,28 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
         nextSteps: data.nextSteps,
       };
     })
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score || (eligiblePreference
+      ? Number(b.id === preference) - Number(a.id === preference) : 0));
 
   const topOption = options[0];
-  const viableOptions = options.filter((o) => o.score >= 48);
-
-  const summaryParts = [];
-  const labelName =
-    deviceType === 'laptop'
-      ? 'laptop'
-      : deviceType === 'smartphone'
-      ? 'smartphone'
-      : trainedClass
-      ? trainedClass.toLowerCase()
-      : 'device';
-  const visibleSummary =
-    damageIds.size === 0 || (damageIds.size === 1 && damageIds.has('no_visible_damage'))
-      ? 'no major visible damage in the photo'
-      : `visible signs of ${[...damageIds].filter((d) => d !== 'no_visible_damage').map((d) => d.replace(/_/g, ' ')).join(', ')}`;
-
-  summaryParts.push(
-    `Based on the image showing a ${labelName} with ${visibleSummary} and your answers (power: ${formatPower(powersOn)}, battery: ${formatBattery(batteryLife)}, age: ${formatAge(deviceAge)}), the strongest option to consider is **${topOption.title}** (${topOption.tier}).`
-  );
-
-  if (viableOptions.length > 1) {
-    summaryParts.push(
-      `Other reasonable options include ${viableOptions
-        .slice(1)
-        .map((o) => o.title)
-        .join(', ')}.`
-    );
-  }
-
-  if (ownerNotes) {
-    summaryParts.push(`Note recorded from your description: "${ownerNotes}".`);
+  const labelName = deviceType === 'laptop' || deviceType === 'smartphone'
+    ? deviceType
+    : trainedClass?.toLowerCase() || 'device';
+  const visibleSummary = damageIds.has('no_visible_damage')
+    ? 'no reported visible damage'
+    : [...damageIds].map((id) => id.replace(/_/g, ' ')).join(', ') || 'no reported damage details';
+  const summaryParts = [
+    `For your ${labelName}, we recommend **${topOption.title}** based on ${visibleSummary} and your answers about power, battery life, and age.`,
+  ];
+  if (noteFindings.length) {
+    summaryParts.push(`Your description reported ${noteFindings.join(', ')}.`);
   }
 
   return {
     summary: summaryParts.join(' '),
     topRecommendationId: topOption.id,
+    assessment,
+    reportedDamage: [...damageIds],
     safetyAlerts,
     options,
     disclaimer:
@@ -459,34 +482,4 @@ function buildRecycleSteps(hasSwollenBattery) {
     steps.push('Use a certified e-waste recycler (R2 or e-Stewards) or manufacturer/retailer take-back program.');
   }
   return steps;
-}
-
-function formatPower(val) {
-  return {
-    yes_normal: 'turns on normally',
-    yes_glitchy: 'turns on with glitches',
-    lights_no_display: 'lights/fans only, no display',
-    no_power: 'does not turn on',
-  }[val] || val;
-}
-
-function formatBattery(val) {
-  return {
-    good: 'lasts several hours',
-    moderate: '2–4 hours',
-    poor: 'under 1–2 hours',
-    plugged_only: 'works plugged in only',
-    dead_or_swollen: 'won’t hold charge / swollen',
-    unknown: 'not sure',
-  }[val] || val;
-}
-
-function formatAge(val) {
-  return {
-    under_2: 'under 2 years',
-    '2_to_4': '2–4 years',
-    '4_to_6': '4–6 years',
-    over_6: '6+ years',
-    unknown: 'unknown age',
-  }[val] || val;
 }

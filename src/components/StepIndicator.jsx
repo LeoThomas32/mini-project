@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 const STEPS = [
   { id: 1, label: 'Upload & Scan Photo' },
   { id: 2, label: 'Follow-up Questions' },
-  { id: 3, label: 'Options & Explanation' },
+  { id: 3, label: 'Recommendation' },
 ];
 
 export default function StepIndicator({ currentStep }) {

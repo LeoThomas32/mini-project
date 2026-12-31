@@ -108,28 +108,6 @@ function rawRgbToTensor(rgbBuffer) {
   return new ort.Tensor('float32', inputData, [1, 3, 224, 224]);
 }
 
-let screenSession;
-async function assessScreen(imageBuffer) {
-  try {
-    screenSession ??= ort.InferenceSession.create(path.join(TRAINED_APP_DIR, 'screen_damage.onnx'))
-      .catch(error => {
-        screenSession = undefined;
-        throw error;
-      });
-    const session = await screenSession;
-    const rgb = await sharp(imageBuffer).rotate().toColorspace('srgb')
-      .resize(224, 224, { fit: 'fill' }).removeAlpha().raw().toBuffer();
-    const result = await session.run({ input: rawRgbToTensor(rgb) });
-    const margin = result.logits.data[0];
-    if (margin >= 0.25) return 'Possible visible crack';
-    if (margin <= -0.25) return 'No visible crack detected';
-    return 'Inconclusive';
-  } catch (error) {
-    console.error('Screen assessment failed:', error.message);
-    return 'Screen assessment unavailable';
-  }
-}
-
 async function runSingleView(session, imageBuffer, resizeOptions) {
   const { data } = await sharp(imageBuffer)
     .rotate()
@@ -220,7 +198,6 @@ export async function analyzeDeviceImage(imageBuffer) {
     .sort((a, b) => b.top1.probability - a.top1.probability);
 
   // For borderline phone photos, verify the leading class without studio margins.
-  let screenPhoto = imageBuffer;
   if (!strictMatches.length && !dominantMatches.length &&
       avgEval.top1.deviceClass === 'Mobile' &&
       avgEval.top1.probability >= DOMINANT_CONFIDENCE_THRESHOLD) {
@@ -232,7 +209,6 @@ export async function analyzeDeviceImage(imageBuffer) {
       const cropped = evaluateProbabilities(probs, classNames);
       if (cropped.meetsStrict && cropped.top1.deviceClass === 'Mobile') {
         strictMatches.push(cropped);
-        screenPhoto = data;
       }
     }
   }
@@ -283,7 +259,6 @@ export async function analyzeDeviceImage(imageBuffer) {
     modelId: 'MobileNetV2 (fine-tuned device classifier)',
     deviceClass: top1.deviceClass,
     deviceType,
-    ...(deviceType === 'smartphone' ? { screenDamage: await assessScreen(screenPhoto) } : {}),
     confidence: Number(top1.probability.toFixed(4)),
     confidencePct: top1.confidencePct,
     marginPct: Number((margin * 100).toFixed(1)),
