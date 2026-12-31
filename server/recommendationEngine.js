@@ -254,6 +254,26 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
   }
 
   // --- 4. Owner-Reported Functional Issues ---
+  const deviceFaults = {
+    poor_cooling: 'Poor cooling reduces the usefulness of the appliance.',
+    water_leak: 'A leak needs inspection before the appliance can be reused or passed on.',
+    unusual_noise: 'Unusual noise or vibration can indicate a fault that needs inspection.',
+    seal_damage: 'A faulty door seal or latch affects normal operation.',
+    cycle_failure: 'A drain or spin fault prevents a normal wash cycle.',
+    heating_failure: 'The appliance cannot perform its normal heating function.',
+    paper_feed: 'A paper-feed fault prevents reliable printing.',
+    print_quality: 'Print quality needs to be assessed before resale or donation.',
+    no_signal: 'An input or display fault prevents normal use.',
+    picture_fault: 'A picture fault reduces the usefulness of the display.',
+  };
+  const reportedFaults = Object.keys(deviceFaults).filter((id) => observedProblems.has(id));
+  if (reportedFaults.length) {
+    add('repair', 20, 'Your Answers', deviceFaults[reportedFaults[0]]);
+    add('reuse', -18, 'Your Answers', 'The reported fault reduces suitability for continued use as-is.');
+    add('resell', -18, 'Your Answers', 'Disclose the reported fault when valuing this device.');
+    add('donate', -24, 'Your Answers', 'The device needs inspection before it is suitable for donation.');
+  }
+
   if (observedProblems.has('none') || observedProblems.size === 0) {
     if (!hasCrackedScreen && !hasDisplayDefect && !hasKeyboardHingeDamage && !hasSwollenBattery) {
       add('resell', 10, 'Your Answers', 'No functional problems reported beyond minor wear.');
@@ -382,7 +402,7 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
     ? 'no reported visible damage'
     : [...damageIds].map((id) => id.replace(/_/g, ' ')).join(', ') || 'no reported damage details';
   const summaryParts = [
-    `For your ${labelName}, we recommend **${topOption.title}** based on ${visibleSummary} and your answers about power, battery life, and age.`,
+    `For your ${labelName}, we recommend **${topOption.title}** based on ${visibleSummary} and the condition and operating details you reported.`,
   ];
   if (noteFindings.length) {
     summaryParts.push(`Your description reported ${noteFindings.join(', ')}.`);

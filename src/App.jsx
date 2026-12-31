@@ -1,3 +1,4 @@
+import { deviceProfile, hasBatteryQuestions } from './deviceProfile.js';
 import { useEffect, useState } from 'react';
 import { Cpu } from 'lucide-react';
 import FollowUpQuestionsStep from './components/FollowUpQuestionsStep.jsx';
@@ -151,7 +152,7 @@ export default function App() {
     });
   };
 
-  const canSubmit = Boolean(answers.powersOn && answers.batteryLife && answers.deviceAge &&
+  const canSubmit = Boolean(answers.powersOn && (!hasBatteryQuestions(imageAnalysis?.deviceClass) || answers.batteryLife) && answers.deviceAge &&
     answers.observedProblems.length && confirmedDamages.length);
 
   const handleSubmitAssessment = async () => {
@@ -273,8 +274,14 @@ export default function App() {
           onSelectFile={handleSelectFile}
           onContinue={() => setStep(2)}
           onManualCategory={(category) => {
+            const profile = deviceProfile(category);
             setImageAnalysis({ identified: true, deviceClass: category, manuallyIdentified: true,
-              deviceType: category === 'Laptop' ? 'laptop' : category === 'Smartphone' ? 'smartphone' : 'other_electronic' });
+              deviceType: profile === 'laptop' ? 'laptop'
+                : profile === 'portable' && !/tablet|ipad/i.test(category) ? 'smartphone' : 'other_electronic' });
+            setAnswers(INITIAL_ANSWERS);
+            setConfirmedDamages([]);
+            setRecommendation(null);
+            setAnalysisError('');
             setStep(2);
           }}
         />

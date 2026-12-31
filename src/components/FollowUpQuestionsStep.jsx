@@ -1,3 +1,4 @@
+import { deviceProfile, hasBatteryQuestions } from '../deviceProfile.js';
 import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
 
 const DAMAGE_OPTIONS = [
@@ -50,6 +51,54 @@ const AGE_OPTIONS = [
   { id: 'unknown', title: 'Not sure', desc: 'Approximate age unknown' },
 ];
 
+const DEVICE_QUESTIONS = {
+  ac: ['What is wrong with the air conditioner?', [
+    ['poor_cooling', 'Little or no cooling'], ['water_leak', 'Water leaks from the unit'],
+    ['unusual_noise', 'Unusual noise or vibration'], ['touch_or_input_broken', 'Controls or remote unresponsive'],
+  ]],
+  refrigerator: ['How is the refrigerator performing?', [
+    ['poor_cooling', 'Not keeping food cold'], ['water_leak', 'Water pooling or leaking'],
+    ['seal_damage', 'Door does not seal'], ['unusual_noise', 'Unusual motor noise'],
+  ]],
+  'washing machine': ['What happens during a wash cycle?', [
+    ['water_leak', 'Water leaks'], ['cycle_failure', 'Does not drain or spin'],
+    ['unusual_noise', 'Excessive vibration or noise'], ['touch_or_input_broken', 'Cycle controls unresponsive'],
+  ]],
+  microwave: ['What problem do you notice during normal use?', [
+    ['heating_failure', 'Food does not heat properly'], ['seal_damage', 'Door does not latch properly'],
+    ['touch_or_input_broken', 'Timer or controls unresponsive'], ['unusual_noise', 'Unusual noise'],
+  ]],
+  printer: ['What happens when you try to print?', [
+    ['paper_feed', 'Paper jams or fails to feed'], ['print_quality', 'Faded, streaked, or blank prints'],
+    ['camera_audio_wifi', 'Computer cannot connect to printer'], ['touch_or_input_broken', 'Controls unresponsive'],
+  ]],
+  display: ['What happens when you connect a video source?', [
+    ['no_signal', 'No picture or input signal'], ['picture_fault', 'Picture flickers or has incorrect colors'],
+    ['random_shutdowns', 'Display turns itself off'], ['touch_or_input_broken', 'Buttons or remote unresponsive'],
+  ]],
+  keyboard: ['How does the keyboard respond when typing?', [
+    ['touch_or_input_broken', 'Missing input, stuck keys, or repeated keystrokes'], ['camera_audio_wifi', 'Connection drops'],
+  ]],
+  mouse: ['How does the mouse respond when used?', [
+    ['touch_or_input_broken', 'Clicks, scrolling, or pointer tracking fail'], ['camera_audio_wifi', 'Connection drops'],
+  ]],
+  headphones: ['How do the headphones sound and connect?', [
+    ['camera_audio_wifi', 'One side is silent, audio cuts out, or pairing fails'], ['touch_or_input_broken', 'Controls or microphone fail'],
+  ]],
+  charger: ['What happens when you use the charger?', [
+    ['charging_port', 'Charging fails or cuts out'], ['overheating', 'Charger gets unusually hot'],
+  ]],
+  'desktop computer': ['What happens when you start or use the computer?', [
+    ['slow_performance', 'Slow startup or freezing'], ['no_signal', 'No picture on the connected display'],
+    ['overheating', 'Overheating or loud fans'], ['random_shutdowns', 'Unexpected shutdowns or restarts'],
+  ]],
+};
+const GENERAL_PROBLEMS = [
+  ['touch_or_input_broken', 'Controls or inputs unresponsive'], ['random_shutdowns', 'Stops unexpectedly'],
+  ['overheating', 'Overheating'], ['liquid_spill', 'Liquid exposure'],
+];
+const NO_PROBLEM = { id: 'none', label: 'No functional issues noticed' };
+
 function getProblemOptions(deviceType) {
   return [
     { id: 'none', label: 'No functional issues noticed' },
@@ -81,7 +130,22 @@ export default function FollowUpQuestionsStep({
   onBack,
   onSubmit,
 }) {
-  const problemOptions = getProblemOptions(deviceType);
+  const profile = deviceProfile(deviceClass);
+  const batteryQuestions = hasBatteryQuestions(deviceClass);
+  const [problemQuestion, deviceProblems] = DEVICE_QUESTIONS[profile] ??
+    ['What problems have you noticed?', GENERAL_PROBLEMS];
+  const problemOptions = batteryQuestions ? getProblemOptions(deviceType)
+    : [NO_PROBLEM, ...deviceProblems.map(([id, label]) => ({ id, label }))];
+  const hasDisplay = batteryQuestions || profile === 'display';
+  const damageOptions = DAMAGE_OPTIONS.filter(({ id, laptopOnly }) =>
+    (!laptopOnly || profile === 'laptop') &&
+    (hasDisplay || !['cracked_screen', 'display_defect'].includes(id)) &&
+    (batteryQuestions || ['keyboard', 'mouse', 'headphones'].includes(profile) || deviceClass === 'Battery' || id !== 'swollen_battery'));
+  const powerOptions = batteryQuestions ? POWER_OPTIONS : [
+    { id: 'yes_normal', title: 'Powers on normally' },
+    { id: 'yes_glitchy', title: 'Powers on intermittently' },
+    { id: 'no_power', title: 'Does not power on' },
+  ];
   const headingDevice =
     deviceType === 'laptop'
       ? 'Laptop'
@@ -104,7 +168,7 @@ export default function FollowUpQuestionsStep({
           {[
             ['brand', 'Brand', 'text'], ['modelName', 'Model', 'text'],
             ['ageYears', 'Age in years', 'number'], ['purchaseYear', 'Purchase year', 'number'],
-            ['batteryPercent', 'Battery health (%)', 'number'], ['repairCost', 'Repair estimate (INR)', 'number'],
+            ...(batteryQuestions ? [['batteryPercent', 'Battery health (%)', 'number']] : []), ['repairCost', 'Repair estimate (INR)', 'number'],
             ['currentValue', 'Current resale estimate (INR)', 'number'], ['repairedValue', 'Resale estimate after repair (INR)', 'number'],
           ].map(([key, label, type]) => (
             <label key={key}>{label}
@@ -132,7 +196,7 @@ export default function FollowUpQuestionsStep({
         <h3 className="question-title">What visible damage do you see?</h3>
         <p className="question-hint">Select all that apply, or choose No Visible Damage.</p>
         <div className="chip-group">
-          {DAMAGE_OPTIONS.filter((opt) => !opt.laptopOnly || deviceType === 'laptop').map((opt) => (
+          {damageOptions.map((opt) => (
             <button key={opt.id} type="button"
               className={`chip ${confirmedDamages.includes(opt.id) ? 'selected' : ''}`}
               aria-pressed={confirmedDamages.includes(opt.id)}
@@ -144,10 +208,11 @@ export default function FollowUpQuestionsStep({
       </div>
 
       <div className="question-block">
-        <h3 className="question-title">Does the device turn on?</h3>
-        <p className="question-hint">Choose the option that best matches what happens when you press the power button.</p>
+        <h3 className="question-title">{['keyboard', 'mouse', 'headphones', 'charger'].includes(profile)
+          ? 'Does the device respond when connected?' : 'Does the device turn on?'}</h3>
+        <p className="question-hint">Choose the option that best matches what happens in normal use.</p>
         <div className="radio-grid">
-          {POWER_OPTIONS.map((opt) => (
+          {powerOptions.map((opt) => (
             <button
               key={opt.id}
               type="button"
@@ -163,6 +228,7 @@ export default function FollowUpQuestionsStep({
         </div>
       </div>
 
+      {batteryQuestions && (
       <div className="question-block">
         <h3 className="question-title">How long does the battery last on a charge?</h3>
         <p className="question-hint">Battery condition strongly affects portability, safety, and repair cost.</p>
@@ -182,9 +248,10 @@ export default function FollowUpQuestionsStep({
           ))}
         </div>
       </div>
+      )}
 
       <div className="question-block">
-        <h3 className="question-title">What problems have you noticed?</h3>
+        <h3 className="question-title">{problemQuestion}</h3>
         <p className="question-hint">Select all symptoms that apply.</p>
         <div className="chip-group">
           {problemOptions.map((prob) => {

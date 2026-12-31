@@ -1,3 +1,4 @@
+import { MANUAL_DEVICES } from '../deviceProfile.js';
 import { useRef, useState } from 'react';
 
 import {
@@ -473,15 +474,22 @@ export default function PhotoUploadStep({
 
 
 
-      {!analyzing && previewUrl && !isIdentified && (
-        <label className="lifecycle-fields">
-          Choose the device category yourself
-          <select value="" onChange={(event) => onManualCategory(event.target.value)}>
-            <option value="" disabled>Select a category</option>
-            {['Smartphone', 'Laptop', 'Tablet', 'Monitor', 'Keyboard', 'Mouse', 'Headphones', 'Charger', 'Other electronics']
-              .map((category) => <option key={category}>{category}</option>)}
-          </select>
-        </label>
+      {!analyzing && (
+        <form className="lifecycle-fields" onSubmit={(event) => {
+          event.preventDefault();
+          const category = new FormData(event.currentTarget).get('manualDevice').trim();
+          if (category) onManualCategory(category);
+        }}>
+          <label>Enter device manually
+            <input name="manualDevice" list="device-categories" required maxLength={80}
+              placeholder="Choose or type a device, e.g. Air Conditioner"
+              defaultValue={imageAnalysis?.manuallyIdentified ? imageAnalysis.deviceClass : ''} />
+            <datalist id="device-categories">
+              {MANUAL_DEVICES.map((category) => <option key={category} value={category} />)}
+            </datalist>
+          </label>
+          <button className="btn btn-secondary" type="submit">Continue without photo identification</button>
+        </form>
       )}
       <div className="actions-row">
 
