@@ -150,7 +150,7 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
   }
 
   // --- 1. Reported Damage Factors ---
-  if (damageIds.size === 0 || (damageIds.size === 1 && damageIds.has('no_visible_damage'))) {
+  if ((damageIds.size === 0 && answers.confirmedDamages == null) || (damageIds.size === 1 && damageIds.has('no_visible_damage'))) {
     add('resell', 20, 'Your Answers', 'You reported no visible exterior damage, which preserves buyer value.');
     add('donate', 15, 'Your Answers', 'Clean physical condition makes the device suitable for donation.');
     add('reuse', 10, 'Your Answers', 'Intact exterior supports continued everyday or secondary use.');

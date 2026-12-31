@@ -1,4 +1,4 @@
-import { deviceProfile, hasBatteryQuestions } from './deviceProfile.js';
+import { deviceProfile } from './deviceProfile.js';
 import { useEffect, useState } from 'react';
 import { Cpu } from 'lucide-react';
 import FollowUpQuestionsStep from './components/FollowUpQuestionsStep.jsx';
@@ -9,7 +9,6 @@ import StepIndicator from './components/StepIndicator.jsx';
 
 const INITIAL_ANSWERS = {
   powersOn: '',
-  batteryLife: '',
   observedProblems: [],
   deviceAge: '',
   ownerNotes: '',
@@ -120,16 +119,10 @@ export default function App() {
   };
 
   const handleToggleDamage = (damageId) => {
-    setConfirmedDamages((prev) => {
-      if (damageId === 'no_visible_damage') {
-        return ['no_visible_damage'];
-      }
-      const withoutNone = prev.filter((id) => id !== 'no_visible_damage');
-      const next = withoutNone.includes(damageId)
-        ? withoutNone.filter((id) => id !== damageId)
-        : [...withoutNone, damageId];
-      return next;
-    });
+    setAnswers((prev) => ({ ...prev, observedProblems: prev.observedProblems.filter((id) => id !== 'none') }));
+    setConfirmedDamages((prev) => prev.includes(damageId)
+      ? prev.filter((id) => id !== damageId)
+      : [...prev, damageId]);
   };
 
   const handleUpdateAnswer = (key, value) => {
@@ -137,6 +130,7 @@ export default function App() {
   };
 
   const handleToggleProblem = (problemId) => {
+    if (problemId === 'none') setConfirmedDamages([]);
     setAnswers((prev) => {
       if (problemId === 'none') {
         return { ...prev, observedProblems: ['none'] };
@@ -152,8 +146,8 @@ export default function App() {
     });
   };
 
-  const canSubmit = Boolean(answers.powersOn && (!hasBatteryQuestions(imageAnalysis?.deviceClass) || answers.batteryLife) && answers.deviceAge &&
-    answers.observedProblems.length && confirmedDamages.length);
+  const canSubmit = Boolean(answers.powersOn && answers.deviceAge &&
+    (answers.observedProblems.length || confirmedDamages.length || answers.ownerNotes.trim()));
 
   const handleSubmitAssessment = async () => {
     if (!imageAnalysis?.identified || !canSubmit) return;
@@ -166,7 +160,8 @@ export default function App() {
           ...answers,
           confirmedDeviceType: imageAnalysis.deviceType,
           confirmedDeviceClass: imageAnalysis.deviceClass,
-          confirmedDamages,
+          confirmedDamages: answers.observedProblems.includes('none') ? ['no_visible_damage'] : confirmedDamages,
+          batteryLife: answers.observedProblems.includes('short_battery_life') ? 'poor' : 'unknown',
         },
       };
       const res = await fetch('/api/recommend', {

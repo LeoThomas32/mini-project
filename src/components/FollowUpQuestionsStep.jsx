@@ -34,15 +34,6 @@ const POWER_OPTIONS = [
   },
 ];
 
-const BATTERY_OPTIONS = [
-  { id: 'good', title: 'Several hours / normal', desc: 'Easily holds a charge away from the outlet' },
-  { id: 'moderate', title: '2–4 hours', desc: 'Shorter than new, still usable on battery' },
-  { id: 'poor', title: 'Under 1–2 hours', desc: 'Drains fast or drops suddenly' },
-  { id: 'plugged_only', title: 'Only works plugged in', desc: 'Shuts off immediately when unplugged' },
-  { id: 'dead_or_swollen', title: 'Won’t charge or battery swollen', desc: 'Zero charge, hot battery, or bulging case' },
-  { id: 'unknown', title: 'Not sure', desc: 'Unable to test battery runtime right now' },
-];
-
 const AGE_OPTIONS = [
   { id: 'under_2', title: 'Under 2 years', desc: 'Fairly recent model' },
   { id: '2_to_4', title: '2–4 years', desc: 'Mid-life hardware' },
@@ -97,11 +88,12 @@ const GENERAL_PROBLEMS = [
   ['touch_or_input_broken', 'Controls or inputs unresponsive'], ['random_shutdowns', 'Stops unexpectedly'],
   ['overheating', 'Overheating'], ['liquid_spill', 'Liquid exposure'],
 ];
-const NO_PROBLEM = { id: 'none', label: 'No functional issues noticed' };
+const NO_PROBLEM = { id: 'none', label: 'No problems' };
 
 function getProblemOptions(deviceType) {
   return [
-    { id: 'none', label: 'No functional issues noticed' },
+    { id: 'none', label: 'No problems' },
+    { id: 'short_battery_life', label: 'Battery drains quickly' },
     { id: 'slow_performance', label: 'Very slow / freezing' },
     { id: 'overheating', label: deviceType === 'laptop' ? 'Overheating / loud fan' : 'Overheating quickly' },
     { id: 'charging_port', label: 'Loose or faulty charging port' },
@@ -163,51 +155,6 @@ export default function FollowUpQuestionsStep({
       </p>
 
       <div className="question-block">
-        <h3 className="question-title">Device details</h3>
-        <div className="lifecycle-fields">
-          {[
-            ['brand', 'Brand', 'text'], ['modelName', 'Model', 'text'],
-            ['ageYears', 'Age in years', 'number'], ['purchaseYear', 'Purchase year', 'number'],
-            ...(batteryQuestions ? [['batteryPercent', 'Battery health (%)', 'number']] : []), ['repairCost', 'Repair estimate (INR)', 'number'],
-            ['currentValue', 'Current resale estimate (INR)', 'number'], ['repairedValue', 'Resale estimate after repair (INR)', 'number'],
-          ].map(([key, label, type]) => (
-            <label key={key}>{label}
-              <input type={type} min={type === 'number' ? 0 : undefined} max={key === 'batteryPercent' ? 100 : undefined}
-                value={answers[key] ?? ''} onChange={(event) => onUpdateAnswer(key, event.target.value)} />
-            </label>
-          ))}
-          {[
-            ['usageFrequency', 'Usage frequency', ['Daily', 'Weekly', 'Occasional', 'Unused']],
-            ['repairHistory', 'Previous repairs', ['none', 'once', 'multiple']],
-            ['assessmentReason', 'Reason for assessment', ['Damaged', 'Old device', 'Upgrading', 'No longer needed', 'Considering selling', 'Other']],
-            ['preferredAction', 'Preferred action', ['repair', 'reuse', 'resell', 'donate', 'recycle']],
-          ].map(([key, label, values]) => (
-            <label key={key}>{label}
-              <select value={answers[key] ?? ''} onChange={(event) => onUpdateAnswer(key, event.target.value)}>
-                <option value="">Optional</option>
-                {values.map((value) => <option key={value}>{value}</option>)}
-              </select>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      <div className="question-block">
-        <h3 className="question-title">What visible damage do you see?</h3>
-        <p className="question-hint">Select all that apply, or choose No Visible Damage.</p>
-        <div className="chip-group">
-          {damageOptions.map((opt) => (
-            <button key={opt.id} type="button"
-              className={`chip ${confirmedDamages.includes(opt.id) ? 'selected' : ''}`}
-              aria-pressed={confirmedDamages.includes(opt.id)}
-              onClick={() => onToggleDamage(opt.id)}>
-              {opt.title}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="question-block">
         <h3 className="question-title">{['keyboard', 'mouse', 'headphones', 'charger'].includes(profile)
           ? 'Does the device respond when connected?' : 'Does the device turn on?'}</h3>
         <p className="question-hint">Choose the option that best matches what happens in normal use.</p>
@@ -228,31 +175,9 @@ export default function FollowUpQuestionsStep({
         </div>
       </div>
 
-      {batteryQuestions && (
-      <div className="question-block">
-        <h3 className="question-title">How long does the battery last on a charge?</h3>
-        <p className="question-hint">Battery condition strongly affects portability, safety, and repair cost.</p>
-        <div className="radio-grid">
-          {BATTERY_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              className={`radio-card ${answers.batteryLife === opt.id ? 'selected' : ''}`}
-              onClick={() => onUpdateAnswer('batteryLife', opt.id)}
-            >
-              <div>
-                <strong>{opt.title}</strong>
-                <span>{opt.desc}</span>
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-      )}
-
       <div className="question-block">
         <h3 className="question-title">{problemQuestion}</h3>
-        <p className="question-hint">Select all symptoms that apply.</p>
+        <p className="question-hint">Select all that apply, or choose No problems.</p>
         <div className="chip-group">
           {problemOptions.map((prob) => {
             const active = answers.observedProblems.includes(prob.id);
@@ -267,7 +192,20 @@ export default function FollowUpQuestionsStep({
               </button>
             );
           })}
+          {damageOptions.filter((opt) => opt.id !== 'no_visible_damage').map((opt) => (
+            <button key={opt.id} type="button"
+              className={`chip ${confirmedDamages.includes(opt.id) ? 'selected' : ''}`}
+              aria-pressed={confirmedDamages.includes(opt.id)}
+              onClick={() => onToggleDamage(opt.id)}>
+              {opt.title}
+            </button>
+          ))}
         </div>
+        <label>
+          Optional details
+          <textarea className="textarea" value={answers.ownerNotes}
+            onChange={(event) => onUpdateAnswer('ownerNotes', event.target.value)} />
+        </label>
       </div>
 
       <div className="question-block">
@@ -288,17 +226,6 @@ export default function FollowUpQuestionsStep({
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="question-block">
-        <h3 className="question-title">Any other details you noticed? (Optional)</h3>
-        <p className="question-hint">For example: dropped yesterday, specific error message, or already replaced a part.</p>
-        <textarea
-          className="textarea"
-          placeholder="Optional notes about what happened or what you've tried..."
-          value={answers.ownerNotes}
-          onChange={(e) => onUpdateAnswer('ownerNotes', e.target.value)}
-        />
       </div>
 
       {submitError && (
