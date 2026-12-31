@@ -1,3 +1,4 @@
+import RepairGuides from './RepairGuides.jsx';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -98,6 +99,8 @@ export default function ResultsStep({
         {deviceName && <p><strong>{deviceName}</strong> · User-provided device details</p>}
         {confidence !== undefined && <p>Device identification confidence · {confidence}%</p>}
         {recommendation.assessment && <AssessmentBreakdown recommendation={recommendation} />}
+
+        {recommendation.topRecommendationId === 'repair' && <RepairGuides deviceName={deviceName} />}
 
         <div className="options-list">
           {recommendation.options.slice(0, 1).map((opt, idx) => {

@@ -1,3 +1,4 @@
+import { searchRepairGuides } from './ifixit.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +41,24 @@ app.get('/api/health', (_req, res) => {
     model: getModelStatus(),
     classes: getClassNames(),
   });
+});
+
+app.get('/api/repair-guides', async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (!query || query.length > 141) {
+    return res.status(400).json({ error: 'Enter a device model and an optional repair topic.' });
+  }
+  const key = process.env.IFIXIT_API_KEY;
+  if (!key) {
+    return res.status(503).json({ error: 'Guide lookup is unavailable here. Open the direct iFixit search below.' });
+  }
+  try {
+    const guides = await searchRepairGuides(query, key);
+    return res.json({ guides });
+  } catch (error) {
+    console.error('Repair guide lookup failed:', error.message);
+    return res.status(502).json({ error: 'Could not load guides from iFixit. Try the direct search below.' });
+  }
 });
 
 app.post('/api/warmup', async (_req, res) => {

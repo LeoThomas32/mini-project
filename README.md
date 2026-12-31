@@ -47,3 +47,7 @@ The React app starts on a dashboard. Upload a photo to identify the device, then
 The server uses transparent rules for condition, repairability, life extension, sustainability and lifecycle suitability. Optional INR inputs let you supply a repair quote or resale estimates. The report shows unavailable values when those inputs are blank. Sustainability uses a weighted mean of available factors. It is an internal indicator and does not measure carbon savings.
 
 Assessment history is stored in the current browser. Saved reports retain scores and recommendations. Print the report and choose Save as PDF in the print dialog to include the current assessment photo.
+
+## iFixit guide search
+
+Set IFIXIT_API_KEY in the server environment to enable guide search. On Render, add it under the web service Environment settings. Users enter an exact model and optional repair topic on a Repair report. Guide links open iFixit, where the original instructions, authors, and parts and tools are listed. A direct iFixit search is available while API search is unavailable.
