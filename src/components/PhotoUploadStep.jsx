@@ -211,6 +211,11 @@ export default function PhotoUploadStep({
                   </span>
                 </div>
 
+                {imageAnalysis.screenDamage && (
+                  <p><strong>Screen condition</strong> · {imageAnalysis.screenDamage}.
+                    {' '}Check the front glass in good light to confirm.</p>
+                )}
+
                 {imageAnalysis.topPredictions?.length > 0 && (
                   <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: 12 }}>
                     <strong>Top matches:</strong>{' '}
