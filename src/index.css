@@ -865,14 +865,28 @@ body { background: radial-gradient(ellipse at top, #fafcf7, var(--bg) 70%); }
 
 .quick-device-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
-  gap: 0.65rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 146px), 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
 }
-.quick-device-grid .radio-card { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.quick-device-grid svg { flex: 0 0 auto; color: var(--primary); }
-.quick-other { display: flex; flex-wrap: wrap; align-items: end; gap: 0.65rem; margin: 1.2rem 0; }
-.quick-other label { display: grid; gap: 0.3rem; }
-.quick-other input { font: inherit; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0.58rem; }
+.quick-device-grid .device-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  min-height: 132px;
+  padding: 0.8rem;
+  text-align: center;
+  background: var(--primary-soft);
+  border-color: var(--border);
+}
+.quick-device-grid .device-tile:hover { background: #d4eddd; border-color: var(--primary); }
+.quick-device-grid .device-tile svg { flex: 0 0 auto; color: var(--primary); }
+@media (max-width: 420px) {
+  .quick-device-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+  .quick-device-grid .device-tile { min-height: 112px; }
+}
 .quick-device-label { color: var(--primary); font-weight: 700; margin: 0 0 0.3rem; }
 .quick-back { margin-bottom: 0.8rem; }
 .quick-notes { display: block; font-weight: 600; margin-top: 1rem; }
