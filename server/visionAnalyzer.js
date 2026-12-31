@@ -219,6 +219,23 @@ export async function analyzeDeviceImage(imageBuffer) {
     .filter((ev) => ev.meetsDominant)
     .sort((a, b) => b.top1.probability - a.top1.probability);
 
+  // For borderline phone photos, verify the leading class without studio margins.
+  let screenPhoto = imageBuffer;
+  if (!strictMatches.length && !dominantMatches.length &&
+      avgEval.top1.deviceClass === 'Mobile' &&
+      avgEval.top1.probability >= DOMINANT_CONFIDENCE_THRESHOLD) {
+    const { data, info } = await sharp(imageBuffer).rotate().trim({ threshold: 24 })
+      .resize({ width: 720, height: 720, fit: 'inside', withoutEnlargement: true })
+      .png().toBuffer({ resolveWithObject: true });
+    if (info.width >= 32 && info.height >= 32) {
+      const probs = await runSingleView(session, data, { fit: 'fill' });
+      const cropped = evaluateProbabilities(probs, classNames);
+      if (cropped.meetsStrict && cropped.top1.deviceClass === 'Mobile') {
+        strictMatches.push(cropped);
+        screenPhoto = data;
+      }
+    }
+  }
   const chosen = strictMatches[0] || dominantMatches[0] || avgEval;
   const identified = Boolean(strictMatches[0] || dominantMatches[0]);
 
@@ -266,7 +283,7 @@ export async function analyzeDeviceImage(imageBuffer) {
     modelId: 'MobileNetV2 (fine-tuned device classifier)',
     deviceClass: top1.deviceClass,
     deviceType,
-    ...(deviceType === 'smartphone' ? { screenDamage: await assessScreen(imageBuffer) } : {}),
+    ...(deviceType === 'smartphone' ? { screenDamage: await assessScreen(screenPhoto) } : {}),
     confidence: Number(top1.probability.toFixed(4)),
     confidencePct: top1.confidencePct,
     marginPct: Number((margin * 100).toFixed(1)),
