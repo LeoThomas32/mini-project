@@ -28,7 +28,7 @@ export function Dashboard({ history, view, onStart, onOpen, onDelete }) {
           <div className="hero-content">
             <h2>Give your tech a <em>second life.</em></h2>
             <p>Find out whether to repair, reuse, sell, donate, or recycle your device.</p>
-            <button className="btn hero-button" onClick={onStart}>Analyse your device <ArrowUpRight size={19} /></button>
+            <button className="btn hero-button" onClick={onStart}>Get a recommendation <ArrowUpRight size={19} /></button>
           </div>
           <div className="hero-art" aria-hidden="true">
             <div className="hero-orbit hero-orbit-outer" />

@@ -1,3 +1,5 @@
+import QuickDeviceStep from './components/QuickDeviceStep.jsx';
+import { quickDevice } from './quickDevices.js';
 import { deviceProfile } from './deviceProfile.js';
 import { useEffect, useState } from 'react';
 import { Cpu } from 'lucide-react';
@@ -8,8 +10,7 @@ import { Dashboard, loadHistory, saveHistory } from './components/Dashboard.jsx'
 import StepIndicator from './components/StepIndicator.jsx';
 
 const INITIAL_ANSWERS = {
-  powersOn: '',
-  observedProblems: [],
+  quickIssue: '',
   deviceAge: '',
   ownerNotes: '',
 };
@@ -29,7 +30,7 @@ export default function App() {
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState('');
   const [imageAnalysis, setImageAnalysis] = useState(null);
-  const [confirmedDamages, setConfirmedDamages] = useState([]);
+  const [showPhoto, setShowPhoto] = useState(false);
 
   // Step 2 state
   const [answers, setAnswers] = useState(INITIAL_ANSWERS);
@@ -95,7 +96,6 @@ export default function App() {
     setImageAnalysis(null);
     setRecommendation(null);
     setAnswers(INITIAL_ANSWERS);
-    setConfirmedDamages([]);
 
     try {
       const formData = new FormData();
@@ -118,39 +118,28 @@ export default function App() {
     }
   };
 
-  const handleToggleDamage = (damageId) => {
-    setAnswers((prev) => ({ ...prev, observedProblems: prev.observedProblems.filter((id) => id !== 'none') }));
-    setConfirmedDamages((prev) => prev.includes(damageId)
-      ? prev.filter((id) => id !== damageId)
-      : [...prev, damageId]);
-  };
-
   const handleUpdateAnswer = (key, value) => {
     setAnswers((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleToggleProblem = (problemId) => {
-    if (problemId === 'none') setConfirmedDamages([]);
-    setAnswers((prev) => {
-      if (problemId === 'none') {
-        return { ...prev, observedProblems: ['none'] };
-      }
-      const current = prev.observedProblems.filter((p) => p !== 'none');
-      const next = current.includes(problemId)
-        ? current.filter((p) => p !== problemId)
-        : [...current, problemId];
-      return {
-        ...prev,
-        observedProblems: next,
-      };
+  const chooseDevice = (category) => {
+    const [deviceClass] = quickDevice(category);
+    const profile = deviceProfile(deviceClass);
+    setImageAnalysis({
+      identified: true, deviceClass, manuallyIdentified: true,
+      deviceType: profile === 'laptop' ? 'laptop'
+        : deviceClass === 'Mobile' ? 'smartphone' : 'other_electronic',
     });
+    setAnswers(INITIAL_ANSWERS);
+    setPreviewUrl('');
+    setRecommendation(null);
+    setSubmitError('');
+    setAnalysisError('');
+    setStep(2);
   };
 
-  const canSubmit = Boolean(answers.powersOn && answers.deviceAge &&
-    (answers.observedProblems.length || confirmedDamages.length || answers.ownerNotes.trim()));
-
   const handleSubmitAssessment = async () => {
-    if (!imageAnalysis?.identified || !canSubmit) return;
+    if (!imageAnalysis?.identified || submitting || (!answers.quickIssue && !answers.ownerNotes.trim())) return;
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -160,8 +149,7 @@ export default function App() {
           ...answers,
           confirmedDeviceType: imageAnalysis.deviceType,
           confirmedDeviceClass: imageAnalysis.deviceClass,
-          confirmedDamages: answers.observedProblems.includes('none') ? ['no_visible_damage'] : confirmedDamages,
-          batteryLife: answers.observedProblems.includes('short_battery_life') ? 'poor' : 'unknown',
+          quickAssessment: true,
         },
       };
       const res = await fetch('/api/recommend', {
@@ -205,9 +193,10 @@ export default function App() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl('');
     setSavedReport(null);
+    setShowPhoto(false);
+    setSubmitError('');
     setImageAnalysis(null);
     setAnalysisError('');
-    setConfirmedDamages([]);
     setAnswers(INITIAL_ANSWERS);
     setRecommendation(null);
     setStep(1);
@@ -260,41 +249,23 @@ export default function App() {
         onOpen={(record) => { setSavedReport(record); setStep(3); }} />}
       {step >= 1 && step <= 3 && <StepIndicator currentStep={step} />}
 
-      {step === 1 && (
-        <PhotoUploadStep
-          previewUrl={previewUrl}
-          analyzing={analyzing}
-          analysisError={analysisError}
-          imageAnalysis={imageAnalysis}
-          onSelectFile={handleSelectFile}
-          onContinue={() => setStep(2)}
-          onManualCategory={(category) => {
-            const profile = deviceProfile(category);
-            setImageAnalysis({ identified: true, deviceClass: category, manuallyIdentified: true,
-              deviceType: profile === 'laptop' ? 'laptop'
-                : profile === 'portable' && !/tablet|ipad/i.test(category) ? 'smartphone' : 'other_electronic' });
-            setAnswers(INITIAL_ANSWERS);
-            setConfirmedDamages([]);
-            setRecommendation(null);
-            setAnalysisError('');
-            setStep(2);
-          }}
-        />
-      )}
+      {step === 1 && (showPhoto ? (
+        <div>
+          <button className="btn btn-secondary quick-back" onClick={() => setShowPhoto(false)}>Back to device list</button>
+          <PhotoUploadStep previewUrl={previewUrl} analyzing={analyzing} analysisError={analysisError}
+            imageAnalysis={imageAnalysis} onSelectFile={handleSelectFile}
+            onContinue={() => setStep(2)} onManualCategory={chooseDevice} />
+        </div>
+      ) : <QuickDeviceStep onChoose={chooseDevice} onPhoto={() => setShowPhoto(true)} />)}
 
       {step === 2 && (
         <FollowUpQuestionsStep
-          deviceType={imageAnalysis?.deviceType || 'unknown'}
           deviceClass={imageAnalysis?.deviceClass || ''}
           answers={answers}
-          confirmedDamages={confirmedDamages}
-          onToggleDamage={handleToggleDamage}
-          canSubmit={canSubmit}
           submitting={submitting}
           submitError={submitError}
           onUpdateAnswer={handleUpdateAnswer}
-          onToggleProblem={handleToggleProblem}
-          onBack={() => setStep(1)}
+          onBack={() => { setShowPhoto(false); setStep(1); }}
           onSubmit={handleSubmitAssessment}
         />
       )}

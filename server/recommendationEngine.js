@@ -1,3 +1,4 @@
+import { quickAssessmentAnswers } from './quickAssessment.js';
 import { assessLifecycle } from './lifecycleAssessment.js';
 
 /**
@@ -63,6 +64,9 @@ const NOTE_DAMAGE_RULES = [
 ];
 
 export function evaluateRecommendations({ imageAnalysis, answers }) {
+  if (answers.quickAssessment) {
+    answers = quickAssessmentAnswers(answers, imageAnalysis?.deviceClass || answers.confirmedDeviceClass);
+  }
   const deviceType = answers.confirmedDeviceType || imageAnalysis?.deviceType || 'unknown';
   const trainedClass =
     answers.confirmedDeviceClass || imageAnalysis?.deviceClass || imageAnalysis?.trainedPrediction?.deviceClass || null;
@@ -93,6 +97,7 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
   const hasLiquidOrBurn =
     damageIds.has('liquid_or_burn') || observedProblems.has('liquid_spill');
 
+  const assessmentSource = imageAnalysis?.manuallyIdentified ? 'Your Answers' : 'Image Analysis';
   const isNoPower = powersOn === 'no_power';
   const isLightsNoDisplay = powersOn === 'lights_no_display';
   const isGlitchy = powersOn === 'yes_glitchy';
@@ -136,11 +141,14 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
   ]);
   if (deviceType === 'other_electronic' && trainedClass) {
     if (trainedClass === 'Battery') {
-      add('recycle', 55, 'Image Analysis', 'Your trained model identified a standalone battery, which requires specialized battery/e-waste recycling rather than household disposal.');
+      add('recycle', 55, assessmentSource, 'A standalone battery can go to a dedicated battery collection point.');
       add('donate', -45, 'Image Analysis', 'Standalone used batteries are generally not accepted by device donation programs.');
       add('resell', -35, 'Image Analysis', 'Used loose batteries have minimal safe resale value.');
     } else if (componentOrDisposableClasses.has(trainedClass)) {
-      add('recycle', 40, 'Image Analysis', `Identified as "${trainedClass}", which is best handled through electronics/component recycling or hobbyist salvage.`);
+      const workingPart = answers.quickAssessment && powersCleanly;
+      add('recycle', workingPart ? 5 : 40, assessmentSource,
+        `A failed ${trainedClass} can be sent to electronics recycling.`);
+      if (workingPart) add('reuse', 30, assessmentSource, 'A working part can be kept as a spare for compatible equipment.');
       add('reuse', 10, 'Image Analysis', `Working "${trainedClass}" parts can sometimes be salvaged for DIY electronics projects.`);
       add('donate', -35, 'Image Analysis', `Individual components like "${trainedClass}" are usually not accepted by standard charity device drives.`);
     } else {
@@ -265,6 +273,11 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
     print_quality: 'Print quality needs to be assessed before resale or donation.',
     no_signal: 'An input or display fault prevents normal use.',
     picture_fault: 'A picture fault reduces the usefulness of the display.',
+    tracking_fault: 'Unreliable pointer tracking prevents normal use.',
+    board_connection: 'A loose or damaged connection on the board is worth inspecting.',
+    heatsink_contact: 'Poor mounting or thermal contact can prevent the heat sink from doing its job.',
+    heatsink_dust: 'Clear airflow through the fins before putting the heat sink back into service.',
+    bulb_flicker: 'Persistent flicker needs a check of fixture and bulb compatibility.',
   };
   const reportedFaults = Object.keys(deviceFaults).filter((id) => observedProblems.has(id));
   if (reportedFaults.length) {
@@ -274,7 +287,7 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
     add('donate', -24, 'Your Answers', 'The device needs inspection before it is suitable for donation.');
   }
 
-  if (observedProblems.has('none') || observedProblems.size === 0) {
+  if (observedProblems.has('none') || (!answers.quickAssessment && observedProblems.size === 0)) {
     if (!hasCrackedScreen && !hasDisplayDefect && !hasKeyboardHingeDamage && !hasSwollenBattery) {
       add('resell', 10, 'Your Answers', 'No functional problems reported beyond minor wear.');
       add('donate', 10, 'Your Answers', 'Absence of operational issues makes donation viable.');
@@ -368,6 +381,37 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
         : 'Your repair estimate exceeds half the estimated repaired value.');
   }
 
+  if (answers.quickAssessment) {
+    if (observedProblems.has('component_failed') || observedProblems.has('component_lead_damage')) {
+      add('recycle', 28, 'Your Answers', 'The reported failed or damaged component is unlikely to be suitable for direct reuse.');
+      add('reuse', -22, 'Your Answers', 'A compromised component should be replaced before the equipment is reused.');
+    }
+    const repairChecks = {
+      poor_cooling: 'Ask an appliance technician to check the cooling fault and quote the repair.',
+      water_leak: 'Arrange an appliance inspection to locate the leak.',
+      seal_damage: 'Have the door seal or latch inspected for a model-specific replacement.',
+      paper_feed: 'Check the manufacturer’s paper-jam and feed-roller guide for your exact printer model.',
+      print_quality: 'Run the printer’s built-in print-quality test and consult its maintenance guide.',
+      no_signal: 'Test with a known-working cable and input before paying for a display repair.',
+      heatsink_dust: 'Follow the equipment manufacturer’s cleaning instructions before reinstalling the heat sink.',
+      heatsink_contact: 'Check the manufacturer’s mounting and thermal-interface instructions.',
+    };
+    const check = Object.keys(repairChecks).find((id) => observedProblems.has(id));
+    if (check && !hasSwollenBattery && !hasLiquidOrBurn) buckets.repair.nextSteps.unshift(repairChecks[check]);
+    if (hasSwollenBattery) {
+      buckets.recycle.nextSteps = ['Arrange drop-off with a battery collection facility that accepts damaged batteries.'];
+    } else if (hasLiquidOrBurn) {
+      buckets.recycle.nextSteps = ['Ask a certified e-waste facility how to hand over the damaged device.'];
+      buckets.repair.nextSteps = ['Arrange a professional inspection while the device stays powered off.'];
+    }
+    if (isNoPower && deviceAge === 'unknown' && !hasLiquidOrBurn && !hasSwollenBattery) {
+      add('repair', 20, 'Your Answers', 'A repair assessment can check the cause and cost of the power fault.');
+    }
+    if (powersOn === 'unknown' && !damageIds.size && !observedProblems.size && ownerNotes) {
+      add('repair', 8, 'Your Answers', 'Your description needs a closer diagnosis before judging repair cost or continued use.');
+    }
+  }
+
   // Format and sort recommendations highest score first
   const options = Object.entries(buckets)
     .map(([id, data]) => {
@@ -402,7 +446,8 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
     ? 'no reported visible damage'
     : [...damageIds].map((id) => id.replace(/_/g, ' ')).join(', ') || 'no reported damage details';
   const summaryParts = [
-    `For your ${labelName}, we recommend **${topOption.title}** based on ${visibleSummary} and the condition and operating details you reported.`,
+    answers.quickAssessment ? `Recommended for your ${labelName} based on the issue you reported.`
+      : `For your ${labelName}, we recommend **${topOption.title}** based on ${visibleSummary} and the condition and operating details you reported.`,
   ];
   if (noteFindings.length) {
     summaryParts.push(`Your description reported ${noteFindings.join(', ')}.`);
@@ -410,6 +455,7 @@ export function evaluateRecommendations({ imageAnalysis, answers }) {
 
   return {
     summary: summaryParts.join(' '),
+    quickAssessment: Boolean(answers.quickAssessment),
     topRecommendationId: topOption.id,
     assessment,
     reportedDamage: [...damageIds],

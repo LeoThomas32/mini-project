@@ -42,7 +42,7 @@ npm test
 
 ## Lifecycle reports
 
-The React app starts on a dashboard. Upload a photo to identify the device, then complete the condition questions. A manual category is available when recognition fails. The ONNX model supplies device identification. Visible damage and functional symptoms come from the user, including supported phrases in the optional description.
+The React app starts on a dashboard. Choose a device or identify it with an optional photo, then select or describe the main issue. Each of the 18 trained device categories has its own issue choices. Approximate age and repair economics are optional. The ONNX model supplies device identification. Visible damage and functional symptoms come from the user, including supported phrases in the optional description.
 
 The server uses transparent rules for condition, repairability, life extension, sustainability and lifecycle suitability. Optional INR inputs let you supply a repair quote or resale estimates. The report shows unavailable values when those inputs are blank. Sustainability uses a weighted mean of available factors. It is an internal indicator and does not measure carbon savings.
 

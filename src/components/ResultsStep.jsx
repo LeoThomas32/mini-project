@@ -139,7 +139,7 @@ export default function ResultsStep({
                 </div>
 
                 <ul className="reason-list">
-                  {opt.reasons.map((reason, rIdx) => (
+                  {(recommendation.quickAssessment ? opt.reasons.slice(0, 2) : opt.reasons).map((reason, rIdx) => (
                     <li key={rIdx} className="reason-item">
                       {renderReasonIcon(reason.impact)}
                       <span className="source-tag">{reason.source}</span>
@@ -152,7 +152,7 @@ export default function ResultsStep({
                   <div className="next-steps">
                     <strong>Practical Next Steps</strong>
                     <ul>
-                      {opt.nextSteps.map((stepText, sIdx) => (
+                      {(recommendation.quickAssessment ? opt.nextSteps.slice(0, 1) : opt.nextSteps).map((stepText, sIdx) => (
                         <li key={sIdx}>{stepText}</li>
                       ))}
                     </ul>
@@ -164,7 +164,12 @@ export default function ResultsStep({
         </div>
 
         {recommendation.topRecommendationId === 'repair' && <RepairGuides deviceName={deviceName} />}
-        {recommendation.assessment && <AssessmentBreakdown recommendation={recommendation} />}
+        {recommendation.assessment && (
+          <details className="quick-refine">
+            <summary>See the assessment and all suitability scores</summary>
+            <AssessmentBreakdown recommendation={recommendation} />
+          </details>
+        )}
 
         <div className="actions-row">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>

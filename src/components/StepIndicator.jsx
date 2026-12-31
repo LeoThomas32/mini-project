@@ -1,8 +1,8 @@
 import { Check } from 'lucide-react';
 
 const STEPS = [
-  { id: 1, label: 'Upload & Scan Photo' },
-  { id: 2, label: 'Follow-up Questions' },
+  { id: 1, label: 'Choose device' },
+  { id: 2, label: 'Main issue' },
   { id: 3, label: 'Recommendation' },
 ];
 
