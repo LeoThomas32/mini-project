@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import {
-  AirVent, Battery, CircuitBoard, Component, Cpu, Fan, Keyboard, Laptop, Lightbulb,
+  AirVent, Battery, Camera, CircuitBoard, Component, Cpu, Fan, Keyboard, Laptop, Lightbulb,
   Microwave, Mouse, Printer, Refrigerator, Smartphone, Tv, WashingMachine, createLucideIcon,
 } from 'lucide-react';
 import { QUICK_DEVICES } from '../quickDevices.js';
@@ -32,10 +33,31 @@ const ICONS = {
   transistor: Transistor,
 };
 
-export default function QuickDeviceStep({ onChoose }) {
+export default function QuickDeviceStep({ onChoose, showPhoto, onTogglePhoto, photoPicker }) {
+  const [name, setName] = useState('');
   return (
     <section className="card quick-form">
       <h2 className="card-title">Choose your device</h2>
+      <div className="device-picker-tools">
+        <form className="device-name-form" onSubmit={(event) => {
+          event.preventDefault();
+          if (name.trim()) onChoose(name.trim());
+        }}>
+          <label>Type device name
+            <input list="quick-device-names" placeholder="e.g. Smartphone" value={name}
+              maxLength={80} onChange={(event) => setName(event.target.value)} />
+            <datalist id="quick-device-names">
+              {Object.values(QUICK_DEVICES).map(([label]) => <option key={label} value={label} />)}
+            </datalist>
+          </label>
+          <button className="btn btn-secondary" disabled={!name.trim()}>Continue</button>
+        </form>
+        <button type="button" className="btn btn-secondary" aria-expanded={showPhoto}
+          aria-controls="device-photo-picker" onClick={onTogglePhoto}>
+          <Camera size={17} /> {showPhoto ? 'Hide photo search' : 'Identify from photo'}
+        </button>
+      </div>
+      <div id="device-photo-picker" hidden={!showPhoto}>{showPhoto && photoPicker}</div>
       <div className="quick-device-grid">
         {Object.entries(QUICK_DEVICES).map(([id, [label]]) => {
           const Icon = ICONS[id];

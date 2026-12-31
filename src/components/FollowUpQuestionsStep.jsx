@@ -5,7 +5,14 @@ export default function FollowUpQuestionsStep({
   deviceClass, answers, submitting, submitError, onUpdateAnswer, onBack, onSubmit,
 }) {
   const [, [label, issues]] = quickDevice(deviceClass);
-  const canSubmit = answers.quickIssue || answers.ownerNotes.trim();
+  const canSubmit = answers.quickIssues.length || answers.ownerNotes.trim();
+
+  function toggleIssue(id) {
+    const selected = answers.quickIssues;
+    const next = selected.includes(id) ? selected.filter((value) => value !== id)
+      : id === 'none' ? ['none'] : [...selected.filter((value) => value !== 'none'), id];
+    onUpdateAnswer('quickIssues', next);
+  }
 
   return (
     <form className="card quick-form" onSubmit={(event) => {
@@ -13,14 +20,14 @@ export default function FollowUpQuestionsStep({
       if (canSubmit && !submitting) onSubmit();
     }}>
       <p className="quick-device-label">{label}</p>
-      <h2 className="card-title">What’s the main issue?</h2>
-      <p className="card-subtitle">Choose one issue or describe it in your own words.</p>
-      <div className="radio-grid" role="group" aria-label="Main issue">
+      <h2 className="card-title">What issues have you noticed?</h2>
+      <p className="card-subtitle">Select all that apply, or describe the problem in your own words.</p>
+      <div className="radio-grid" role="group" aria-label="Reported issues">
         {[...issues, { id: 'none', label: 'It works. I no longer need it.' }].map(({ id, label: issueLabel }) => (
           <button key={id} type="button" disabled={submitting}
-            className={`radio-card ${answers.quickIssue === id ? 'selected' : ''}`}
-            aria-pressed={answers.quickIssue === id}
-            onClick={() => onUpdateAnswer('quickIssue', answers.quickIssue === id ? '' : id)}>
+            className={`radio-card ${answers.quickIssues.includes(id) ? 'selected' : ''}`}
+            aria-pressed={answers.quickIssues.includes(id)}
+            onClick={() => toggleIssue(id)}>
             <strong>{issueLabel}</strong>
           </button>
         ))}

@@ -896,3 +896,20 @@ body { background: radial-gradient(ellipse at top, #fafcf7, var(--bg) 70%); }
 @media print {
   .quick-refine:not([open]) > :not(summary) { display: block; }
 }
+
+.device-picker-tools, .device-name-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.device-picker-tools { margin: 1rem 0; }
+.device-name-form label { display: grid; gap: 0.3rem; }
+.device-name-form input {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.58rem;
+  max-width: 100%;
+}

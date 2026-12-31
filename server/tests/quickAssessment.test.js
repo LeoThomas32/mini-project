@@ -31,3 +31,13 @@ test('free-text damage and selected faults influence quick results', () => {
   assert.equal(quickAssessmentAnswers({ ownerNotes: 'The screen is not cracked.' }, 'Mobile').confirmedDamages.length, 0);
   assert.equal(quickAssessmentAnswers({ ownerNotes: 'It will not start.' }, 'Laptop').powersOn, 'no_power');
 });
+
+test('multiple selected issues reach scoring and No problems cannot override them', () => {
+  const quickIssues = ['cracked_screen', 'short_battery_life', 'none'];
+  const answers = quickAssessmentAnswers({ quickIssues }, 'Mobile');
+  assert.deepEqual(answers.confirmedDamages, ['cracked_screen']);
+  assert.deepEqual(answers.observedProblems, ['cracked_screen', 'short_battery_life']);
+  assert.equal(answers.batteryLife, 'poor');
+  const result = assess('Mobile', { quickIssues });
+  assert.ok(result.options.find(({ id }) => id === 'repair').reasons.some(({ text }) => /battery/i.test(text)));
+});

@@ -6,8 +6,9 @@ const NO_POWER = /(?:won['’]?t|will not|does not|doesn['’]?t) (?:turn on|pow
 // Resolve issue IDs against the selected category before they can affect scores.
 export function quickAssessmentAnswers(answers, category) {
   const [, [, options]] = quickDevice(category);
-  const selected = answers.quickIssue === 'none' ? 'none'
-    : options.find(({ id }) => id === answers.quickIssue)?.id;
+  const requested = Array.isArray(answers.quickIssues) ? answers.quickIssues : [answers.quickIssue];
+  const selected = options.filter(({ id }) => requested.includes(id)).map(({ id }) => id);
+  const noProblems = selected.length === 0 && requested.includes('none');
   const notes = typeof answers.ownerNotes === 'string' ? answers.ownerNotes : '';
   const clauses = notes.split(/[.!?;\n]+|\bbut\b/i);
   const affirmative = clauses.filter((clause) =>
@@ -20,15 +21,15 @@ export function quickAssessmentAnswers(answers, category) {
   if (affirmative.some((clause) => /\b(?:(?:swollen|bulging|puffed) battery|battery (?:is )?(?:swollen|bulging|puffed))\b/i.test(clause))) {
     described.push('swollen_battery');
   }
-  const issues = [...new Set([selected, ...described].filter(Boolean))];
+  const issues = [...new Set([...selected, ...described, ...(noProblems ? ['none'] : [])])];
   const hasFault = issues.some((id) => id !== 'none') || Boolean(notes.trim() && issues.length === 0);
   const reportedDamage = issues.filter((id) => DAMAGE.has(id));
   return {
     ...answers,
-    powersOn: issues.includes('no_power') ? 'no_power' : selected === 'none' && !hasFault ? 'yes_normal' : 'unknown',
-    confirmedDamages: selected === 'none' && !hasFault ? ['no_visible_damage'] : reportedDamage,
+    powersOn: issues.includes('no_power') ? 'no_power' : noProblems && !hasFault ? 'yes_normal' : 'unknown',
+    confirmedDamages: noProblems && !hasFault ? ['no_visible_damage'] : reportedDamage,
     observedProblems: hasFault ? issues.filter((id) => id !== 'none') : issues,
     batteryLife: issues.includes('short_battery_life') ? 'poor' : 'unknown',
-    assessmentReason: selected === 'none' && !hasFault ? 'No longer needed' : undefined,
+    assessmentReason: noProblems && !hasFault ? 'No longer needed' : undefined,
   };
 }

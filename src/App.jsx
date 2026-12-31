@@ -10,13 +10,13 @@ import { Dashboard, loadHistory, saveHistory } from './components/Dashboard.jsx'
 import StepIndicator from './components/StepIndicator.jsx';
 
 const INITIAL_ANSWERS = {
-  quickIssue: '',
+  quickIssues: [],
   deviceAge: '',
   ownerNotes: '',
 };
 
 export default function App() {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(0);
   const [history, setHistory] = useState(loadHistory);
   const [historyError, setHistoryError] = useState('');
   const [savedReport, setSavedReport] = useState(null);
@@ -139,7 +139,7 @@ export default function App() {
   };
 
   const handleSubmitAssessment = async () => {
-    if (!imageAnalysis?.identified || submitting || (!answers.quickIssue && !answers.ownerNotes.trim())) return;
+    if (!imageAnalysis?.identified || submitting || (!answers.quickIssues.length && !answers.ownerNotes.trim())) return;
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -239,10 +239,8 @@ export default function App() {
 
       <nav className="lifecycle-nav" aria-label="Main navigation">
         <button className="btn btn-secondary" aria-current={step === 0 ? 'page' : undefined} onClick={() => setStep(0)}>Dashboard</button>
-        <button className="btn btn-secondary" aria-current={step >= 1 && step <= 3 && !savedReport && !(step === 1 && showPhoto) ? 'page' : undefined} onClick={handleStartOver}>New assessment</button>
+        <button className="btn btn-secondary" aria-current={step >= 1 && step <= 3 && !savedReport ? 'page' : undefined} onClick={handleStartOver}>New assessment</button>
         <button className="btn btn-secondary" aria-current={step === 4 || savedReport && step === 3 ? 'page' : undefined} onClick={() => setStep(4)}>History</button>
-        <button className="btn btn-secondary" aria-current={step === 1 && showPhoto ? 'page' : undefined}
-          onClick={() => { handleStartOver(); setShowPhoto(true); }}>Identify from photo</button>
       </nav>
       {historyError && <p role="alert">{historyError}</p>}
       {(step === 0 || step === 4) && <Dashboard history={history} view={step === 4 ? 'history' : 'dashboard'}
@@ -251,14 +249,16 @@ export default function App() {
         onOpen={(record) => { setSavedReport(record); setStep(3); }} />}
       {step >= 1 && step <= 3 && <StepIndicator currentStep={step} />}
 
-      {step === 1 && (showPhoto ? (
-        <div>
-          <button className="btn btn-secondary quick-back" onClick={() => setShowPhoto(false)}>Back to device list</button>
-          <PhotoUploadStep previewUrl={previewUrl} analyzing={analyzing} analysisError={analysisError}
-            imageAnalysis={imageAnalysis} onSelectFile={handleSelectFile}
-            onContinue={() => setStep(2)} onManualCategory={chooseDevice} />
-        </div>
-      ) : <QuickDeviceStep onChoose={chooseDevice} />)}
+      {step === 1 && (
+        <QuickDeviceStep onChoose={chooseDevice} showPhoto={showPhoto}
+          onTogglePhoto={() => setShowPhoto((visible) => !visible)}
+          photoPicker={(
+            <PhotoUploadStep previewUrl={previewUrl} analyzing={analyzing} analysisError={analysisError}
+              imageAnalysis={imageAnalysis} onSelectFile={handleSelectFile}
+              onContinue={() => setStep(2)} onManualCategory={chooseDevice} />
+          )}
+        />
+      )}
 
       {step === 2 && (
         <FollowUpQuestionsStep
